@@ -50,6 +50,12 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         LoadingModList mods = LoadingModList.get();
         String prefix = "com.ashbill.trainresync.mixin.";
+        if (mixinClassName.startsWith(prefix + "vvvf.")) {
+            if (!hasMods(mods, "create", "create_vvvf_simulator", "vvvf_simulator_lib")) return false;
+            // Older Niijima builds already include these hooks.
+            return mods.getModFileById("create_vvvf_simulator").getMods().stream()
+                    .anyMatch(mod -> mod.getModId().equals("create_vvvf_simulator") && mod.getVersion().toString().equals("1.2.1"));
+        }
         if (mixinClassName.startsWith(prefix + "search.fruitsdelight.")) return hasMods(mods, "jei", "fruitsdelight");
         if (mixinClassName.startsWith(prefix + "search.modernfix.")) return hasMods(mods, "jei", "modernfix");
         if (mixinClassName.startsWith(prefix + "search.")) return hasMods(mods, "jei");

@@ -56,12 +56,18 @@ dependencies {
     implementation fg.deobf("local:simpleplanes:${simpleplanes_version}")
     implementation fg.deobf("local:ctl-forge:${ctl_version}")
     implementation fg.deobf("local:touhoulittlemaid:${touhoulittlemaid_version}")
+    // Published Forge artifacts, no patched classes on the classpath.
+    compileOnly "local:create_vvvf_simulator-forge:1.2.1"
+    compileOnly "local:vvvf_simulator_lib-forge:1.0.6"
+    scheduleIntegrationRuntimeOnly "local:create_vvvf_simulator-forge:1.2.1"
+    scheduleIntegrationRuntimeOnly "local:vvvf_simulator_lib-forge:1.0.6"
     compileOnly fg.deobf("local:mcef-forge:${mcef_version}")
     compileOnly fg.deobf("local:CreateNumismatics:1.0.11+forge-mc1.20.1")
     compileOnly fg.deobf("local:chloride:FORGE-mc1.20.1-v1.7.2")
     compileOnly fg.deobf("local:fancymenu_forge:3.7.0_MC_1.20.1")
 
     compileOnly fg.deobf("local:amendments:1.20-2.2.3")
+    scheduleIntegrationRuntimeOnly "local:FarmersDelight:1.20.1-1.3.4"
     compileOnly fg.deobf("local:FarmersDelight:1.20.1-1.3.4")
     compileOnly fg.deobf("local:fruitsdelight:1.1.3")
     compileOnly fg.deobf("local:Jade:1.20.1-Forge-11.13.3")
@@ -189,3 +195,32 @@ tasks.register('scheduleEntryTest', JavaExec) {
     }
 }
 check.dependsOn scheduleEntryTest
+
+tasks.register('vvvfWeavingTest', JavaExec) {
+    dependsOn scheduleIntegrationClasses, tasks.named('jarJar')
+    classpath = sourceSets.scheduleIntegration.runtimeClasspath
+    mainClass = 'com.ashbill.trainresync.test.ScheduleMixinHost'
+    jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
+    workingDir = layout.buildDirectory.dir('vvvf-weaving-test').get().asFile
+    doFirst {
+        workingDir.mkdirs()
+        args tasks.jarJar.archiveFile.get().asFile, file("libs/create-${create_version}.jar"),
+                forge_version, minecraft_version
+        def audioMods = classpath.files.findAll { it.name.startsWith('create_vvvf_simulator-') || it.name.startsWith('vvvf_simulator_lib-') }
+        assert audioMods.size() == 2
+        args audioMods
+    }
+}
+check.dependsOn vvvfWeavingTest
+
+// Keep the exact source with local builds, even before a release commit exists.
+def distributionSource = tasks.register('distributionSource', Zip) {
+    archiveFileName = 'trainresync.zip'
+    destinationDirectory = layout.buildDirectory.dir('distribution-source')
+    from(projectDir) {
+        include 'src/**', 'build.gradle', 'settings.gradle', 'gradle.properties'
+    }
+}
+tasks.named('processResources') {
+    from(distributionSource) { into 'META-INF/sources' }
+}

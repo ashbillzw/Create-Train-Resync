@@ -79,7 +79,13 @@
     "vanilla.EntityMixin",
     "vanilla.GameModeCommandMixin",
     "vanilla.LeashableTagMixin",
-    "vanilla.ServerGamePacketListenerImplMixin"
+    "vanilla.ServerGamePacketListenerImplMixin",
+    "vvvf.TrainCabSelection",
+    "vvvf.TrainToneStorage",
+    "vvvf.TrainEventsMixin",
+    "vvvf.CommonEventsMixin",
+    "vvvf.ServerEventsMixin",
+    "vvvf.ConfigsMixin"
   ],
   "server": [
     "vanilla.DedicatedServerRconMixin"
@@ -99,7 +105,17 @@
     "pantographs.CatenaryHeadspanWireItemMixin",
     "pantographs.MultiWireItemMixin",
     "localization.RplClientMessageMixin",
-    "chloride.ChlorideFullscreenMixin"
+    "chloride.ChlorideFullscreenMixin",
+    "vvvf.CarriageEffectsMixin",
+    "vvvf.CarriageSoundPosition",
+    "vvvf.ClientEventsMixin",
+    "vvvf.TrainStatusMixin",
+    "vvvf.TrainRegistry",
+    "vvvf.FSmootherMixin",
+    "vvvf.TrainDataMixin",
+    "vvvf.MotorPresetMixin",
+    "vvvf.EnvironmentMixerMixin",
+    "vvvf.SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

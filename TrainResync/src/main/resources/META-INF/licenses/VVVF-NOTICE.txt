@@ -1,0 +1,23 @@
+TrainResync with VVVF integration (2026-12-07)
+TrainResync's own code, including its compatibility hooks, is distributed
+under the MIT License (TrainResync-MIT.txt). This grant does not cover
+third-party code or recordings.
+Run_Ballast25m.wav — BVE Workshop (CC BY-NC 2.1 JP)
+https://bvews.jpn.org/materials/sound-materials/
+hq9300-motor_141222/Readme.txt → BVE-Workshop.txt (Shift_JIS)
+
+The following dependencies are installed separately.
+- VVVF Simulator Library 1.0.6 (MIT)
+- Create VVVF Simulator Forge 1.2.1 by Deiloproxide (GPL-3.0).
+  GPL-3.0.txt is provided for this dependency. Upstream source at commit
+https://github.com/Deiloproxide/Create-VVVF-Simulator/tree/8b8ff4093d4a075f629db9d196f11f8c81d2c954
+TrainResync features: per-train presets, gain, commands, subscription protocol, position,
+smoothing and stereo rolling audio. The upstream mod is installed separately.
+The integration now uses its FSmoother, TrainData, TrainStatus, event and
+mixing implementations at runtime.
+
+TrainResync source and build scripts are in META-INF/sources/trainresync.zip.
+Extract to an empty directory. Use JDK 17 and Gradle 8.1.1. Supply the local
+Forge dependency JARs listed in build.gradle and gradle.properties through
+libs/ or NIIJIMA_MODS_DIR, including create_vvvf_simulator-forge-1.2.1.jar
+and vvvf_simulator_lib-forge-1.0.6.jar, then run gradle build.

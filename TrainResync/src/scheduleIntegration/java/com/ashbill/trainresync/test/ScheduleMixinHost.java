@@ -34,7 +34,13 @@ public final class ScheduleMixinHost {
         version.setAccessible(true);
         version.set(null, new VersionInfo(args[2], args[3], "", "net.minecraftforge"));
         var create = new ModFile(SecureJar.from(Path.of(args[1])), null, ModFileParser::modsTomlParser);
-        LoadingModList.of(List.of(create), create.getModInfos().stream().map(ModInfo.class::cast).toList(), null);
+        var mods = new ArrayList<>(List.of(create));
+        boolean audio = args.length > 4;
+        if (audio) {
+            for (int i = 4; i < args.length; i++)
+                mods.add(new ModFile(SecureJar.from(Path.of(args[i])), null, ModFileParser::modsTomlParser));
+        }
+        LoadingModList.of(mods, mods.stream().flatMap(m -> m.getModInfos().stream()).map(ModInfo.class::cast).toList(), null);
 
         List<URL> urls = new ArrayList<>();
         for (String path : System.getProperty("java.class.path").split(File.pathSeparator))
@@ -59,9 +65,20 @@ public final class ScheduleMixinHost {
             Launch.blackboard.put("Tweaks", new ArrayList<>());
             Thread.currentThread().setContextClassLoader(Launch.classLoader);
             MixinBootstrap.init();
+            if (audio) {
+                var side = org.spongepowered.asm.mixin.MixinEnvironment.Side.CLIENT;
+                org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().setSide(side);
+                org.spongepowered.asm.mixin.MixinEnvironment.getDefaultEnvironment().setSide(side);
+                Mixins.addConfiguration("create_vvvf_simulator.mixins.json");
+            }
             configs.forEach(Mixins::addConfiguration);
             new EnvironmentStateTweaker().getLaunchArguments();
 
+            if (audio) {
+                HeatReadTest.run();
+                VvvfWeavingTest.run();
+                return;
+            }
             String target = "com.simibubi.create.content.trains.schedule.ScheduleRuntime";
             byte[] bytes = Launch.classLoader.getClassBytes(target);
             for (var transformer : Launch.classLoader.getTransformers())

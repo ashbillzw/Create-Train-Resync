@@ -35,3 +35,11 @@ powershell -File "D:\mydata\Agents\Minecraft相关\临时测试\TrainResync-铁�
 ## CTL／车门碰撞补丁（本地测试版）
 
 保留 Create 0.5.1.j 原碰撞算法，合并车厢更新并严格串行计算；修正 CTL 1.0.0 重复状态同步和纯灯状态的碰撞失效。编译与独立调度检查通过，实际游戏验证及部署尚未完成。实现、边界及测试入口见 [技术记录](agent/CTL碰撞修复-20261031.md)。
+
+## VVVF 兼容与许可（2026-12-06）
+
+从 1.6.0.cs 起，安装官方 Create VVVF Simulator Forge 1.2.1 和 VVVF Simulator Library 1.0.6。兼容层仅针对主模组 1.2.1 启用，旧新岛版已含定制功能，不叠加注入。编译时将这两个原版 JAR 放在现有 NIIJIMA_MODS_DIR 或 TrainResync/libs 下。构建时 vvvfWeavingTest 同时加载官方和本项目的 Mixin 配置。
+
+TrainResync 自有代码（含 VVVF 兼容层）沿用 [MIT 许可](LICENSE)。独立安装的 Create VVVF Simulator Forge 1.2.1 采用 GPL-3.0，VVVF Simulator Library 1.0.6 采用 MIT。详见 [VVVF-NOTICE](TrainResync/src/main/resources/META-INF/licenses/VVVF-NOTICE.txt)。JAR 内的 META-INF/sources/trainresync.zip 随附本次 TrainResync 构建源码。
+
+轮轨录音 `Run_Ballast25m.wav` 来自 BVE Workshop 的[《阪急9300系　モータ音データ素材》](https://bvews.jpn.org/materials/sound-materials/)，原文件未修改，适用 [CC BY-NC 2.1 日本](https://creativecommons.org/licenses/by-nc/2.1/jp/)，限非商业使用。再分发时请随录音保留[作者的日文 Readme 原件（Shift_JIS）](TrainResync/src/main/resources/META-INF/licenses/BVE-Workshop.txt)。
