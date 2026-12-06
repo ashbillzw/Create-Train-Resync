@@ -59,6 +59,7 @@
     "create.ElevatorRecallMixin",
     "create.RailwayWatchdogMixin",
     "create.RailwayDataStorageMixin",
+    "kubejs.GeneratedDataMixin",
     "maid.AbstractMaidContainerMixin",
     "maid.EntityMaidMixin",
     "maid.HandleBackpackEventMixin",
