@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import com.llamalad7.mixinextras.MixinExtrasBootstrap;
@@ -16,7 +18,28 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
     @Override public List<String> getMixins() { return null; }
-    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo info) {}
+    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo info) {
+        if (!mixinClassName.equals("com.ashbill.trainresync.mixin.cauldron.HeatableBlockEntityMixin")) return;
+        // Keep Farmer's Delight's complete heat logic, including any other mods' injections.
+        String read = "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+        int reads = 0;
+        for (var method : targetClass.methods) {
+            if (!method.name.equals("isHeated") || !method.desc.equals("(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z")) continue;
+            for (var insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL
+                        && call.owner.equals("net/minecraft/world/level/Level")
+                        && (call.name.equals("getBlockState") || call.name.equals("m_8055_"))
+                        && call.desc.equals(read)) {
+                    call.setOpcode(Opcodes.INVOKESTATIC);
+                    call.owner = "com/ashbill/trainresync/compat/cauldron/CauldronViews";
+                    call.name = "heat";
+                    call.desc = "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+                    reads++;
+                }
+            }
+        }
+        if (reads != 2) throw new IllegalStateException("Unexpected Farmer's Delight heat reads: " + reads);
+    }
     @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo info) {}
 
     @Override public void onLoad(String mixinPackage) {
