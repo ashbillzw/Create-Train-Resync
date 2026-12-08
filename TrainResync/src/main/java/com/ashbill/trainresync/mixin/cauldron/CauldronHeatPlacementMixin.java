@@ -1,6 +1,8 @@
 package com.ashbill.trainresync.mixin.cauldron;
 
 import com.ashbill.trainresync.compat.cauldron.HeatSources;
+import com.ashbill.trainresync.compat.cauldron.LegacyCauldrons;
+import net.minecraft.server.level.ServerLevel;
 import net.mehvahdjukaar.amendments.common.block.ModCauldronBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -16,6 +18,7 @@ public abstract class CauldronHeatPlacementMixin {
     @Inject(method = "onPlace", at = @At("RETURN"))
     private void trainresync$refreshNewPot(Level world, BlockPos pos, BlockState old, boolean moving, CallbackInfo ci) {
         var state = (BlockState)(Object)this;
+        if (world instanceof ServerLevel server) LegacyCauldrons.placed(server, pos, state);
         if (old.getBlock() != state.getBlock() && state.hasProperty(ModCauldronBlock.BOILING))
             HeatSources.contentsChanged(world, pos);
     }

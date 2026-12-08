@@ -12,6 +12,7 @@ public final class MappedFluids {
     public static boolean managed(String type) { return type.startsWith("mapped:"); }
     public static SoftFluidStack fromForge(FluidStack input) {
         if (input.isEmpty()) return SoftFluidStack.empty();
+        if (CauldronContents.type(input).equals("water")) return CauldronContents.soft("water", 1);
         // Mapping must not round a small pipe transfer down to zero bottles.
         var soft = SoftFluidStack.fromFluid(input.getFluid(), 1, input.hasTag() ? input.getTag().copy() : null);
         if (soft.isEmpty() || soft.is(ModTags.CAULDRON_BLACKLIST)) return SoftFluidStack.empty();

@@ -28,6 +28,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.lwjgl.system.Platform;
+import org.slf4j.Logger;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -35,8 +36,9 @@ import java.util.concurrent.TimeUnit;
 /** Bring the initial video page forward, with a bounded retry window. */
 @Mod.EventBusSubscriber(modid = "trainresync", value = Dist.CLIENT)
 public final class StartupWindowFocus {
+    private static final boolean BACKGROUND = Boolean.getBoolean("niijima.background");
     private static final int MAX_ATTEMPTS = 3;
-    private static boolean finished;
+    private static boolean finished = BACKGROUND;
     private static int attempts;
     private static long nextAttemptAt;
 
@@ -49,7 +51,7 @@ public final class StartupWindowFocus {
     public static final class Setup {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
-            if (Platform.get() != Platform.WINDOWS || !ModList.get().isLoaded("fancymenu")) return;
+            if (BACKGROUND || Platform.get() != Platform.WINDOWS || !ModList.get().isLoaded("fancymenu")) return;
             if (ModList.get().isLoaded("drippyloadingscreen") && ModList.get().isLoaded("chloride"))
                 event.enqueueWork(DrippySplash::listen);
             if (ModList.get().isLoaded("mcef")) {
@@ -170,6 +172,7 @@ public final class StartupWindowFocus {
     }
 
     private static final class WindowsFocus {
+        private static final Logger LOGGER = LogUtils.getLogger();
         private static final HWND TOPMOST = new HWND(Pointer.createConstant(-1));
         private static final HWND NOT_TOPMOST = new HWND(Pointer.createConstant(-2));
         private static final int POSITION_FLAGS = WinUser.SWP_NOMOVE | WinUser.SWP_NOSIZE;
@@ -185,11 +188,11 @@ public final class StartupWindowFocus {
             if (openingVideo && !Minecraft.getInstance().getWindow().isFullscreen()
                     && GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_MAXIMIZED) != GLFW.GLFW_TRUE) {
                 GLFW.glfwMaximizeWindow(window);
-                LogUtils.getLogger().info("Maximized windowed game for the opening video");
+                LOGGER.debug("Maximized windowed game for the opening video");
             }
             HWND previous = api.GetForegroundWindow();
             if (game.equals(previous)) {
-                LogUtils.getLogger().info("{} frame presented; game already in foreground", stage);
+                LOGGER.debug("{} frame presented; game already in foreground", stage);
                 return;
             }
             // SDL2's force-raise sequence, preserving maximization and any existing topmost setting.
@@ -214,12 +217,13 @@ public final class StartupWindowFocus {
                         api.SetWindowPos(game, NOT_TOPMOST, 0, 0, 0, 0, POSITION_FLAGS | WinUser.SWP_NOACTIVATE);
                 } finally {
                     if (attached && !api.AttachThreadInput(otherThread, currentThread, false))
-                        LogUtils.getLogger().warn("Could not detach {} input queues", stage);
+                        LOGGER.warn("Could not detach {} input queues", stage);
                 }
             }
             if (game.equals(api.GetForegroundWindow()))
                 api.SetFocus(game);
-            LogUtils.getLogger().info("{} activation: game={}, before={}, previouslyTopmost={}, "
+            if (!LOGGER.isDebugEnabled()) return;
+            LOGGER.debug("{} activation: game={}, before={}, previouslyTopmost={}, "
                     + "attached={}, raised={}, lowered={}, activated={}", stage, game, previous, wasTopmost,
                     attached, raised, lowered, activated);
             logFocus(game, stage, "immediate");
@@ -235,7 +239,7 @@ public final class StartupWindowFocus {
             WinUser.GUITHREADINFO info = new WinUser.GUITHREADINFO();
             info.cbSize = info.size();
             boolean valid = api.GetGUIThreadInfo(0, info);
-            LogUtils.getLogger().info("{} focus {}: foreground={}, keyboardFocus={}, game={}, topmost={}",
+            LOGGER.debug("{} focus {}: foreground={}, keyboardFocus={}, game={}, topmost={}",
                     stage, sample, api.GetForegroundWindow(), valid ? info.hwndFocus : null, game, isTopmost(game));
         }
 

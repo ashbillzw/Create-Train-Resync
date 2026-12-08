@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.compat.cauldron;
 
+import net.mehvahdjukaar.amendments.reg.ModRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -20,14 +21,13 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Container bridge; pre-existing vanilla filled cauldrons are left intact. */
+/** Container bridge for the unified cauldron. */
 public final class MilkIntegration {
     /** Four equal rain portions take the same expected time as vanilla's three. */
     public static boolean collectRain(Level world) {
         return world.random.nextFloat() < 0.05F * 4 / 3;
     }
 
-    private static final ResourceLocation CAULDRON = new ResourceLocation("amendments:liquid_cauldron");
     public static MilkAccess tank(Level world, BlockPos pos) {
         BlockEntity tile = world.getBlockEntity(pos);
         return tile instanceof MilkAccess access && access.trainresync$milkAmount() >= 0 ? access : null;
@@ -42,11 +42,12 @@ public final class MilkIntegration {
         }
         var access = tank(world, pos);
         if (access == null) {
-            if (!plain(world.getBlockState(pos))) return -1;
+            BlockState previous = world.getBlockState(pos);
+            if (!plain(previous)) return -1;
             int accepted = MilkAmounts.fill(0, stack.getAmount());
             if (accepted == 0 || action.simulate()) return accepted;
             if (world.isClientSide) return 0;
-            access = createTank(world, pos);
+            access = createTank(world, pos, previous);
             if (access == null) return 0;
         }
         return ((IFluidHandler)access).fill(stack, action);
@@ -54,7 +55,8 @@ public final class MilkIntegration {
     public static int fillContentAt(Level world, BlockPos pos, String type, int amount, FluidAction action) {
         if (world == null || !world.isLoaded(pos)) return -1;
         if (!CauldronContents.liquid(type) && !CauldronContents.shake(type)) return -1;
-        boolean empty = plain(world.getBlockState(pos));
+        BlockState previous = world.getBlockState(pos);
+        boolean empty = plain(previous);
         MilkAccess access = tank(world, pos);
         if (!empty && access == null) return -1;
         int stored = empty ? 0 : access.trainresync$milkAmount();
@@ -63,16 +65,19 @@ public final class MilkIntegration {
         if (accepted == 0 || action.simulate()) return accepted;
         if (world.isClientSide) return 0;
         if (empty) {
-            access = createTank(world, pos);
+            access = createTank(world, pos, previous);
             if (access == null) return 0;
         }
-        access.trainresync$setContent(type, stored + accepted, 1000);
+        access.trainresync$setContent(type, stored + accepted, MilkAmounts.CAPACITY);
         return accepted;
     }
-    private static MilkAccess createTank(Level world, BlockPos pos) {
-        if (!world.setBlock(pos, ForgeRegistries.BLOCKS.getValue(CAULDRON).defaultBlockState(), 3)) return null;
+    static MilkAccess createTank(Level world, BlockPos pos, BlockState previous) {
+        if (!world.setBlock(pos, ModRegistry.LIQUID_CAULDRON.get().defaultBlockState(), 3)) return null;
         var access = tank(world, pos);
-        if (access == null) throw new IllegalStateException("Created cauldron has no integration bridge");
+        if (access == null) {
+            if (!plain(previous)) world.setBlock(pos, previous, 3);
+            throw new IllegalStateException("Missing tank for unified cauldron at " + pos);
+        }
         return access;
     }
     public static ItemStack item(String id) { return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(id))); }

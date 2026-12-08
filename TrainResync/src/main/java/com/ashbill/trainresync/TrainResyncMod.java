@@ -33,6 +33,7 @@ public class TrainResyncMod {
                     .addListener(com.ashbill.trainresync.compat.cauldron.HeatSources::setupBoilerHeaters);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.ashbill.trainresync.compat.cauldron.MilkIntegration.class);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.ashbill.trainresync.compat.cauldron.HeatSources.class);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.ashbill.trainresync.compat.cauldron.LegacyCauldrons.class);
         }
         DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> ClientInit::init);
     }
