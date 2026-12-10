@@ -188,7 +188,7 @@ public final class DeliveryBook {
         for (String id : selected) {
             MeituanConfig.Food food = config.foods.get(id);
             double roll = random.nextDouble();
-            int baseCount = 1 + (int) (7 * roll * roll);
+            int baseCount = 1 + (int) (7 * roll * roll * roll);
             lines.add(new Line(id, baseCount * food.quantityMultiplier, food.price.multiply(config.basePriceMultiplier),
                     new LinkedHashMap<>(food.bonuses), food.prank));
         }

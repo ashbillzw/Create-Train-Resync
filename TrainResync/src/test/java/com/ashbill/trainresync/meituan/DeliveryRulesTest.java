@@ -152,6 +152,10 @@ public final class DeliveryRulesTest {
             Order hotOrder = new Order(regular.id(), null, "test", near, new Menu(normal.lines(), decimal(hot)), Long.MAX_VALUE);
             check(quote(hotOrder, 0, 0, event).highlighted() == hot.equals("2.00"), "inclusive non-event threshold " + hot);
         }
+        Random half = new Random(1) {
+            @Override public double nextDouble() { return 0.5; }
+        };
+        check(menu(config, half).lines().stream().allMatch(line -> line.count() == 1), "cubic base count at 0.5");
         config.hotProbability = 1;
         config.foods.values().forEach(food -> food.quantityMultiplier = 4);
         for (int i = 0; i < 500; i++) {

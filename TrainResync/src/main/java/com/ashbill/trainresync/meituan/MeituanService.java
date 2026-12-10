@@ -672,7 +672,9 @@ public final class MeituanService {
                 pos.setY(y);
                 BlockState state = chunk.getBlockState(pos);
                 if (state.isAir() && state.getFluidState().isEmpty()) continue;
-                boolean allowed = attempts <= 32 ? state.isSolid() : attempts <= 64 ? state.getFluidState().isEmpty() : true;
+                boolean allowed = attempts <= 32
+                        ? state.isRedstoneConductor(level, pos)
+                        : attempts > 64 || !state.getCollisionShape(level, pos).isEmpty();
                 return allowed ? new Point(x, Math.min(y + 1, level.getMaxBuildHeight() - 1), z) : null;
             }
             return new Point(x, level.getMinBuildHeight(), z);
