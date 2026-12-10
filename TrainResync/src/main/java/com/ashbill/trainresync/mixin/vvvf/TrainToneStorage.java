@@ -9,9 +9,8 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 
 @Mixin(value = Train.class, remap = false)
 public class TrainToneStorage implements TrainTone {
@@ -25,19 +24,25 @@ public class TrainToneStorage implements TrainTone {
     public int niijima$getTone() { return niijima$tone; }
     public void niijima$setTone(int tone) { niijima$tone = tone; }
 
-    @Inject(method = "write", at = @At("RETURN"))
-    private void saveTone(DimensionPalette dimensions, CallbackInfoReturnable<CompoundTag> result) {
-        if (niijima$volume != 100) result.getReturnValue().putInt("NiijimaTractionVolume", niijima$volume);
+    // Power Loader can return early from both methods before later RETURN injectors run.
+    @WrapMethod(method = "write")
+    private CompoundTag trainresync$saveTone(DimensionPalette dimensions, Operation<CompoundTag> original) {
+        CompoundTag result = original.call(dimensions);
+        if (niijima$volume != 100) result.putInt("NiijimaTractionVolume", niijima$volume);
         if (niijima$tone != 0)
-            result.getReturnValue().putString("NiijimaTractionTone", PRESETS.get(niijima$tone));
+            result.putString("NiijimaTractionTone", PRESETS.get(niijima$tone));
+        return result;
     }
 
-    @Inject(method = "read", at = @At("RETURN"))
-    private static void loadTone(CompoundTag tag, Map<UUID, TrackGraph> networks, DimensionPalette dimensions,
-                                 CallbackInfoReturnable<Train> result) {
+    @WrapMethod(method = "read")
+    private static Train trainresync$loadTone(CompoundTag tag, Map<UUID, TrackGraph> networks,
+                                               DimensionPalette dimensions, Operation<Train> original) {
+        Train train = original.call(tag, networks, dimensions);
+        TrainTone settings = (TrainTone) train;
         if (tag.contains("NiijimaTractionVolume", 99))
-            ((TrainTone) result.getReturnValue()).niijima$setVolume(tag.getInt("NiijimaTractionVolume"));
+            settings.niijima$setVolume(tag.getInt("NiijimaTractionVolume"));
         int tone = PRESETS.indexOf(tag.getString("NiijimaTractionTone"));
-        ((TrainTone) result.getReturnValue()).niijima$setTone(Math.max(0, tone));
+        settings.niijima$setTone(Math.max(0, tone));
+        return train;
     }
 }
