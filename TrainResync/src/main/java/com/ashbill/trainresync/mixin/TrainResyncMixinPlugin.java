@@ -52,6 +52,8 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
         String prefix = "com.ashbill.trainresync.mixin.";
         if (mixinClassName.equals(prefix + "client.BackgroundLaunchMixin"))
             return Boolean.getBoolean("niijima.background");
+        if (mixinClassName.equals(prefix + "ria.SeatKeyMixin")) return hasMods(mods, "riautomobility");
+        if (mixinClassName.equals(prefix + "ria.JadeSeatKeyMixin")) return hasMods(mods, "riautomobility", "jade", "jei");
         if (mixinClassName.startsWith(prefix + "vvvf.")) {
             if (!hasMods(mods, "create", "create_vvvf_simulator", "vvvf_simulator_lib")) return false;
             // Older Niijima builds already include these hooks.
