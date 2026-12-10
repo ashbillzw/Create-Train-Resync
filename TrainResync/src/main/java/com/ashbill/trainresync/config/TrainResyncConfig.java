@@ -9,12 +9,12 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 public record TrainResyncConfig(boolean railwayDataProtection, String railwayTempArchive, boolean playerSponsorship,
-                               boolean meituan, GameMenu gameMenu) {
+                               boolean meituan, boolean tabPerformance, GameMenu gameMenu) {
     public record GameMenu(int probeIntervalMs, int probeTimeoutMs, int inactiveTimeoutMs) {
         public static final GameMenu DEFAULT = new GameMenu(1000, 5000, 2500);
     }
 
-    public static final TrainResyncConfig DEFAULT = new TrainResyncConfig(false, null, false, false, GameMenu.DEFAULT);
+    public static final TrainResyncConfig DEFAULT = new TrainResyncConfig(false, null, false, false, false, GameMenu.DEFAULT);
 
     private static int milliseconds(com.google.gson.JsonObject object, String key, int fallback) {
         if (!object.has(key)) return fallback;
@@ -64,7 +64,8 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
             return new TrainResyncConfig(option != null && option.getAsBoolean(),
                     archive != null && archive.isJsonPrimitive() && archive.getAsJsonPrimitive().isString()
                             ? archive.getAsString() : null,
-                    enabled(settings.get("playerSponsorship")), enabled(settings.get("meituan")), gameMenu(settings.get("gameMenu")));
+                    enabled(settings.get("playerSponsorship")), enabled(settings.get("meituan")),
+                    enabled(settings.get("tabPerformance")), gameMenu(settings.get("gameMenu")));
         } catch (NoSuchFileException missing) {
             return DEFAULT;
         } catch (com.google.gson.JsonParseException invalid) {
