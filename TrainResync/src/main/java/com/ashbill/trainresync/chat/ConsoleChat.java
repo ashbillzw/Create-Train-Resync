@@ -78,7 +78,7 @@ public final class ConsoleChat {
         result.addProperty("next", next);
         result.addProperty("latest", latest);
         result.add("messages", messages);
-        source.sendSuccess(() -> Component.literal(result.toString()), false);
+        PlayerNotice.reply(source, () -> Component.literal(result.toString()), false);
         return messages.size();
     }
 }

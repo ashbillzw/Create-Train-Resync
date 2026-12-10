@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.time;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -54,7 +55,7 @@ public final class WorldTimeCommands {
         for (ServerLevel level : source.getServer().getAllLevels()) level.setDayTime(ticks);
         String message = label == null ? "【AshBill】已将世界时间设为 " + ticks + " tick"
                 : "【AshBill】时间已推进至下一个" + label;
-        source.sendSuccess(() -> Component.literal(message + "（第 " + ticks / DAY + " 天）。"), true);
+        PlayerNotice.reply(source, () -> Component.literal(message + "（第 " + ticks / DAY + " 天）。"), true);
         return Math.floorMod(ticks, DAY);
     }
 }

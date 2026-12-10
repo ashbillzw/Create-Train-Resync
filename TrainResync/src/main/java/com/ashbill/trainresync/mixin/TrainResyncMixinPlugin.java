@@ -76,6 +76,7 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
             return hasMods(mods, "ritchiesprojectilelib");
         if (mixinClassName.startsWith(prefix + "chloride.")) return hasMods(mods, "chloride");
         if (mixinClassName.startsWith(prefix + "create.")) return hasMods(mods, "create");
+        if (mixinClassName.startsWith(prefix + "inbox.")) return hasMods(mods, "email");
         if (mixinClassName.startsWith(prefix + "kubejs.")) return hasMods(mods, "kubejs");
         if (mixinClassName.startsWith(prefix + "oei.")) {
             var oei = mods.getModFileById("oneenoughitem");

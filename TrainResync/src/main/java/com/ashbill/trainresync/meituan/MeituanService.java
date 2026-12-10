@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.meituan;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import com.ashbill.trainresync.config.TrainResyncConfig;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.datafixers.util.Either;
@@ -162,7 +163,7 @@ public final class MeituanService {
         MeituanService service = SERVICES.get(source.getServer());
         service.book.courier(target.getUUID()).resetAnimalCooldown();
         service.data.setDirty();
-        source.sendSuccess(() -> Component.literal("已重置 " + target.getGameProfile().getName() + " 的动物单冷却。"), false);
+        PlayerNotice.reply(source, () -> Component.literal("已重置 " + target.getGameProfile().getName() + " 的动物单冷却。"), false);
         return 1;
     }
 
@@ -236,7 +237,7 @@ public final class MeituanService {
         String cancelCommand = "/美团 取消点餐";
         MutableComponent cancel = Component.literal(cancelCommand).withStyle(style -> style
                 .withColor(ChatFormatting.YELLOW).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, cancelCommand)));
-        player.sendSystemMessage(cancel);
+        PlayerNotice.chat(player, cancel);
         if (fresh) broadcast(player);
     }
 
@@ -315,7 +316,8 @@ public final class MeituanService {
         previews.remove(viewer);
         activeMessage(player, courier.active, true);
         if (selected.order().owner() != null)
-            notifyOnline(selected.order().owner(), "订单已被" + player.getGameProfile().getName() + "接单！");
+            new PlayerNotice("美团", "美团", "订单已被" + player.getGameProfile().getName() + "接单！")
+                    .send(server, selected.order().owner(), false);
     }
 
     private Vec3 orderOrigin(ServerPlayer player) {
@@ -350,7 +352,7 @@ public final class MeituanService {
             table.append("\n").append(Component.translatableWithFallback(OFFER_ROW, "%s%s | %s | %s | %s",
                     "【" + (i + 1) + "】", quote.order().name(), price, Math.round(quote.distance()) + "米", expand));
         }
-        player.sendSystemMessage(table);
+        PlayerNotice.chat(player, table);
     }
 
     // A pinned chat entry may outlive its list position or price.
@@ -404,7 +406,7 @@ public final class MeituanService {
         for (Line line : active.order().menu().lines()) {
             details.append("\n").append(orderItemLine(line));
         }
-        player.sendSystemMessage(details);
+        PlayerNotice.chat(player, details);
     }
 
     private void deliver(ServerPlayer player) {
@@ -443,7 +445,7 @@ public final class MeituanService {
                         .mapToInt(DeliveryInventory.Stock::count).sum();
                 details.append("\n").append(orderItemLine(line)).append("（已有" + available + "）");
             }
-            player.sendSystemMessage(details);
+            PlayerNotice.chat(player, details);
             return;
         }
         List<ItemStack> foods = new ArrayList<>();
@@ -466,8 +468,9 @@ public final class MeituanService {
         data.setDirty();
         if (active.order().owner() != null) {
             deliverFood(point, foods);
-            notifyOnline(active.order().owner(), "您的外卖已由" + player.getGameProfile().getName() + "送达！（外卖员："
-                    + player.getGameProfile().getName() + "，位置：" + xyz(point) + "）");
+            String name = player.getGameProfile().getName();
+            new PlayerNotice("美团", "外卖已送达", "您的外卖已由" + name + "送达！（外卖员：" + name + "，位置：" + xyz(point) + "）")
+                    .send(server, active.order().owner(), true);
         } else level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true,
                 point.x() + 0.5, point.y() + 1, point.z() + 0.5, 25, 0.5, 0.5, 0.5, 0.05);
         for (ItemStack stack : money) drop(stack, player.getX(), player.getY(), player.getZ());
@@ -516,11 +519,12 @@ public final class MeituanService {
             if (active == null || active.deadline() > book.runningMillis) continue;
             entry.getValue().active = null;
             data.setDirty();
-            notifyOnline(entry.getKey(), "当前订单已超时失败。");
+            new PlayerNotice("美团", "订单已超时", "当前订单已超时失败。").send(server, entry.getKey(), true);
             if (active.order().owner() != null) {
                 String name = server.getProfileCache() == null ? entry.getKey().toString()
                         : server.getProfileCache().get(entry.getKey()).map(com.mojang.authlib.GameProfile::getName).orElse(entry.getKey().toString());
-                notifyOnline(active.order().owner(), "您的外卖送货失败！（外卖员：" + name + "）");
+                new PlayerNotice("美团", "外卖配送失败", "您的外卖送货失败！（外卖员：" + name + "）")
+                        .send(server, active.order().owner(), true);
             }
         }
     }
@@ -549,13 +553,7 @@ public final class MeituanService {
                 3, 0.15, 0.25, 0.15, 0.005);
     }
 
-    private void notifyOnline(UUID target, String text) {
-        ServerPlayer player = server.getPlayerList().getPlayer(target);
-        if (player != null) message(player, text);
-        else LOGGER.info("Meituan offline notification not delivered (Inbox integration deferred), player={}, message={}", target, text);
-    }
-
-    private static void message(ServerPlayer player, String text) { player.sendSystemMessage(Component.literal(PREFIX + text)); }
+    private static void message(ServerPlayer player, String text) { PlayerNotice.chat(player, Component.literal(PREFIX + text)); }
     private static String xyz(Point point) { return point.x() + " " + point.y() + " " + point.z(); }
     private static String number(BigDecimal value) { return value.stripTrailingZeros().toPlainString(); }
     private static Item item(String id) {
@@ -647,7 +645,7 @@ public final class MeituanService {
             ChunkAccess chunk = result.left().orElseThrow();
             if (!chunk.getStatus().isOrAfter(ChunkStatus.FULL)) {
                 if (!job.loadingShown) {
-                    player.displayClientMessage(Component.literal(PREFIX + "正在加载订单列表......"), true);
+                    PlayerNotice.actionBar(player, Component.literal(PREFIX + "正在加载订单列表......"));
                     job.loadingShown = true;
                 }
                 requestChunk(ChunkStatus.FULL);

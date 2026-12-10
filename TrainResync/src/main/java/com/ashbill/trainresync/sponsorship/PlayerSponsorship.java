@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.sponsorship;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import com.ashbill.trainresync.config.TrainResyncConfig;
 import java.util.function.BooleanSupplier;
 import com.mojang.logging.LogUtils;
@@ -162,12 +163,12 @@ public final class PlayerSponsorship {
         if (veteranData == null || veteranData.getLong("playedTicks") <= HOUR ||
                 !Instant.ofEpochMilli(veteranData.getLong("firstSeen")).atZone(ZoneId.systemDefault())
                         .plusMonths(1).toInstant().isBefore(Instant.now())) {
-            source.sendFailure(Component.literal("需要由老玩家担保"));
+            PlayerNotice.failure(source, "需要由老玩家担保");
             return 0;
         }
         var online = newcomers.get(veteran.server);
         if (!online.containsKey(target.getUUID())) {
-            source.sendFailure(Component.literal("该玩家无需担保"));
+            PlayerNotice.failure(source, "该玩家无需担保");
             return 0;
         }
         target.teleportTo(veteran.serverLevel(), veteran.getX(), veteran.getY(), veteran.getZ(), veteran.getYRot(), veteran.getXRot());
@@ -178,7 +179,7 @@ public final class PlayerSponsorship {
             return 0;
         }
         data(target).remove("previousMode");
-        source.sendSuccess(() -> Component.literal("已担保 ").append(target.getName()), false);
+        PlayerNotice.reply(source, () -> Component.literal("已担保 ").append(target.getName()), false);
         return 1;
     }
 }

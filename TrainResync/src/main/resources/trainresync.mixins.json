@@ -60,6 +60,7 @@
     "create.ElevatorRecallMixin",
     "create.RailwayWatchdogMixin",
     "create.RailwayDataStorageMixin",
+    "inbox.InboxAdminMixin",
     "kubejs.GeneratedDataMixin",
     "oei.IdReplacerMixin",
     "maid.AbstractMaidContainerMixin",
@@ -94,6 +95,8 @@
   ],
   "client": [
     "client.BackgroundLaunchMixin",
+    "inbox.InboxMenuMixin",
+    "inbox.InboxReminderMixin",
     "search.fruitsdelight.FruitFluidMixin",
     "search.CreativeSearchBoxAccessor",
     "search.modernfix.LazySearchTreeAccessor",

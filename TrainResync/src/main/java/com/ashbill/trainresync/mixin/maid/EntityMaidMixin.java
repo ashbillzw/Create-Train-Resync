@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.mixin.maid;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -27,7 +28,7 @@ public abstract class EntityMaidMixin {
     private boolean trainresync$allowAdminInteractMaid(boolean original, @Local Player playerIn) {
         if (!original && playerIn.hasPermissions(2) && ((EntityMaid) (Object) this).getOwnerUUID() != null) {
             if (!playerIn.level().isClientSide)
-                playerIn.sendSystemMessage(Component.literal("[AshBill] 提示：您正在使用管理员权限强行访问女仆喵（其他主人的）"));
+                PlayerNotice.chat(playerIn, Component.literal("[AshBill] 提示：您正在使用管理员权限强行访问女仆喵（其他主人的）"));
             return true;
         }
         return original;

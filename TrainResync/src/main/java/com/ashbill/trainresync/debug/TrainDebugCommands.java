@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.debug;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -121,6 +122,6 @@ public final class TrainDebugCommands {
     }
 
     static void reply(CommandSourceStack source, String text) {
-        source.sendSuccess(() -> Component.literal(text), false);
+        PlayerNotice.reply(source, () -> Component.literal(text), false);
     }
 }

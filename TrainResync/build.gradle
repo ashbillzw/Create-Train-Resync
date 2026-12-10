@@ -57,6 +57,9 @@ dependencies {
     implementation fg.deobf("local:ctl-forge:${ctl_version}")
     implementation fg.deobf("local:touhoulittlemaid:${touhoulittlemaid_version}")
     // Published Forge artifacts, no patched classes on the classpath.
+    // Inbox ships JiuCore as a nested JAR. Both are only needed here for compilation.
+    compileOnly "local:Inbox:1.20.1-1.2.1:all"
+    compileOnly "local:jiucore-1.20.1:0.0.3-a3"
     compileOnly "local:create_vvvf_simulator-forge:1.2.1"
     compileOnly "local:vvvf_simulator_lib-forge:1.0.6"
     scheduleIntegrationRuntimeOnly "local:create_vvvf_simulator-forge:1.2.1"

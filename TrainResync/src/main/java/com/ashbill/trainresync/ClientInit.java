@@ -1,5 +1,6 @@
 package com.ashbill.trainresync;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.HashMap;
@@ -177,7 +178,7 @@ public class ClientInit {
 
         if (messageCooldown < 36000 || cooldown == -1) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null) mc.player.sendSystemMessage(Component.literal(msg));
+            if (mc.player != null) PlayerNotice.chat(mc.player, Component.literal(msg));
             if (messageCooldown != -3 && cooldown != -1) messageCooldown += cooldown;
         }
 

@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.compat.vvvf;
 
+import com.ashbill.trainresync.chat.PlayerNotice;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -40,11 +41,11 @@ public class TrainToneCommand {
         ServerPlayer player = source.getPlayerOrException();
         Train train = selectedTrain(player);
         if (train == null)
-            source.sendFailure(Component.literal("请先点击列车座位或驾驶台"));
+            PlayerNotice.failure(source, "请先点击列车座位或驾驶台");
         else if (player.getUUID().equals(train.owner) || player.hasPermissions(2))
             return train;
         else
-            source.sendFailure(Component.literal(denied));
+            PlayerNotice.failure(source, denied);
         return null;
     }
 
@@ -57,7 +58,7 @@ public class TrainToneCommand {
                 if (train == null) return 0;
                 ((TrainTone) train).niijima$setTone(TrainTone.PRESETS.indexOf(preset));
                 Create.RAILWAYS.markTracksDirty();
-                ctx.getSource().sendSuccess(() -> Component.literal("已将" + train.name.getString() + "的音色设为" + preset), false);
+                PlayerNotice.reply(ctx.getSource(), () -> Component.literal("已将" + train.name.getString() + "的音色设为" + preset), false);
                 return 1;
             }));
         }
@@ -67,7 +68,7 @@ public class TrainToneCommand {
             int volume = IntegerArgumentType.getInteger(ctx, "percent");
             ((TrainTone) train).niijima$setVolume(volume);
             Create.RAILWAYS.markTracksDirty();
-            ctx.getSource().sendSuccess(() -> Component.literal("已将" + train.name.getString() + "的列车音量设为" + volume + "%"), false);
+            PlayerNotice.reply(ctx.getSource(), () -> Component.literal("已将" + train.name.getString() + "的列车音量设为" + volume + "%"), false);
             return 1;
         }).build();
         root.then(Commands.literal("音量").then(percent));
