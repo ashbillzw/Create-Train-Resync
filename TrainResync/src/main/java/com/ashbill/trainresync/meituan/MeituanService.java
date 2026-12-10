@@ -21,6 +21,7 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import com.ashbill.trainresync.currency.CashPayout;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -75,7 +76,6 @@ public final class MeituanService {
     private static final String ERROR = "暂时无法完成操作，请稍后重试。";
     private static final String CHANGED = "选单发生变化，请重新选择。";
     private static final String[] COINS = {"sun", "crown", "cog", "sprocket", "bevel", "spur"};
-    private static final int[] DENOMINATIONS = {4096, 512, 64, 16, 8, 1};
 
     private static final TicketType<UUID> DELIVERY_SITE = TicketType.create("trainresync_delivery_site", UUID::compareTo);
     private final MinecraftServer server;
@@ -458,7 +458,7 @@ public final class MeituanService {
             if (active.order().owner() != null) foods.add(stack.copyWithCount(removal[i]));
         }
         long qualityReward = active.qualityReward(plan.premium(), config);
-        List<ItemStack> money = payout(Math.addExact(active.reward(), qualityReward));
+        List<ItemStack> money = CashPayout.stacks(Math.addExact(active.reward(), qualityReward));
         for (int i = 0; i < removal.length; i++) inventory.get(i).shrink(removal[i]);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
@@ -473,7 +473,7 @@ public final class MeituanService {
                     .send(server, active.order().owner(), true);
         } else level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true,
                 point.x() + 0.5, point.y() + 1, point.z() + 0.5, 25, 0.5, 0.5, 0.5, 0.05);
-        for (ItemStack stack : money) drop(stack, player.getX(), player.getY(), player.getZ());
+        CashPayout.drop(player, money);
         message(player, "成功送达！报酬" + active.reward() + "元已发放。");
         if (plan.premium().signum() > 0) message(player, "森罗菜品「品质」额外奖励！" + qualityReward + "元。");
         else if (qualityDish) message(player, "提升森罗菜品的「品质」有机会获得额外奖励哦！");
@@ -490,21 +490,6 @@ public final class MeituanService {
             if (!remaining.isEmpty()) drop(remaining, point.x() + 0.5, point.y() + 0.2, point.z() + 0.5);
         }
         if (chest != null) chest.setChanged();
-    }
-
-    private static List<ItemStack> payout(long amount) {
-        List<ItemStack> result = new ArrayList<>();
-        for (int i = 0; i < COINS.length; i++) {
-            long count = amount / DENOMINATIONS[i];
-            amount %= DENOMINATIONS[i];
-            split(result, item("numismatics:" + COINS[i]), Math.toIntExact(count));
-        }
-        return result;
-    }
-
-    private static void split(List<ItemStack> result, Item item, int count) {
-        int limit = new ItemStack(item).getMaxStackSize();
-        while (count > 0) { int take = Math.min(limit, count); result.add(new ItemStack(item, take)); count -= take; }
     }
 
     private void drop(ItemStack stack, double x, double y, double z) {
