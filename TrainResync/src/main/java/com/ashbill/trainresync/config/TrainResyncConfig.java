@@ -17,9 +17,9 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
     public static final TrainResyncConfig DEFAULT = new TrainResyncConfig(false, null, false, false, false, GameMenu.DEFAULT);
 
     private static int milliseconds(com.google.gson.JsonObject object, String key, int fallback) {
-        if (!object.has(key)) return fallback;
+        JsonElement value = object.get(key);
+        if (value == null) return fallback;
         try {
-            JsonElement value = object.get(key);
             if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
                 int parsed = value.getAsBigDecimal().intValueExact();
                 if (parsed > 0) return parsed;
@@ -36,8 +36,9 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
             return GameMenu.DEFAULT;
         }
         var object = element.getAsJsonObject();
-        return new GameMenu(milliseconds(object, "probeIntervalMs", 1000),
-                milliseconds(object, "probeTimeoutMs", 5000), milliseconds(object, "inactiveTimeoutMs", 2500));
+        return new GameMenu(milliseconds(object, "probeIntervalMs", GameMenu.DEFAULT.probeIntervalMs()),
+                milliseconds(object, "probeTimeoutMs", GameMenu.DEFAULT.probeTimeoutMs()),
+                milliseconds(object, "inactiveTimeoutMs", GameMenu.DEFAULT.inactiveTimeoutMs()));
     }
 
     /** Select each configuration independently, so existing single-file installations still work. */
@@ -54,13 +55,13 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
         try (Reader reader = Files.newBufferedReader(path)) {
             JsonElement root = JsonParser.parseReader(reader);
             if (!root.isJsonObject()) throw new IOException("Expected a JSON object: " + path);
-            JsonElement option = root.getAsJsonObject().get("railwayDataProtection");
+            var settings = root.getAsJsonObject();
+            JsonElement option = settings.get("railwayDataProtection");
             if (option != null && (!option.isJsonPrimitive() || !option.getAsJsonPrimitive().isBoolean())) {
                 com.mojang.logging.LogUtils.getLogger().warn("Ignoring non-boolean railwayDataProtection in {}", path);
                 option = null;
             }
-            JsonElement archive = root.getAsJsonObject().get("railwayTempArchive");
-            var settings = root.getAsJsonObject();
+            JsonElement archive = settings.get("railwayTempArchive");
             return new TrainResyncConfig(option != null && option.getAsBoolean(),
                     archive != null && archive.isJsonPrimitive() && archive.getAsJsonPrimitive().isString()
                             ? archive.getAsString() : null,

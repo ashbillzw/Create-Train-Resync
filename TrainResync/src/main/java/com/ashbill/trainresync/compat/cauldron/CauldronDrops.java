@@ -37,7 +37,7 @@ public final class CauldronDrops {
         String product = MilkConversions.productFor(access == null ? "" : access.trainresync$content(), held);
         ItemStack output = MilkConversions.apply(world, pos, access, product);
         if (output == null && held.getItem() instanceof DyeItem dye && CommonConfigs.DYE_WATER.get()) {
-            if (access != null && access.trainresync$content().equals("water") && access.trainresync$milkAmount() == 1000) {
+            if (isFullWater(access)) {
                 if (!world.setBlock(pos, ModRegistry.DYE_CAULDRON.get().defaultBlockState()
                         .setValue(DyeCauldronBlock.LEVEL, 3), 3)) return false;
                 var tile = (LiquidCauldronBlockTile)world.getBlockEntity(pos);
@@ -62,7 +62,7 @@ public final class CauldronDrops {
                 && !held.is(Items.BOWL)) {
             var view = state;
             var interactions = ((AbstractCauldronBlockAccessor)pot).getInteractions();
-            if (access != null && access.trainresync$content().equals("water") && access.trainresync$milkAmount() == 1000) {
+            if (isFullWater(access)) {
                 view = Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3);
                 interactions = CauldronInteraction.WATER;
             }
@@ -83,6 +83,9 @@ public final class CauldronDrops {
         if (!output.isEmpty()) spawn(world, pos, output);
         world.gameEvent(null, GameEvent.BLOCK_CHANGE, pos);
         return true;
+    }
+    private static boolean isFullWater(MilkAccess access) {
+        return access != null && access.trainresync$content().equals("water") && access.trainresync$milkAmount() == 1000;
     }
     private static void spawn(Level world, BlockPos pos, ItemStack stack) {
         var item = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.25,
