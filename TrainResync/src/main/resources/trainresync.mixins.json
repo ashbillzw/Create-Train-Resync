@@ -98,6 +98,7 @@
     "client.BackgroundLaunchMixin",
     "ria.SeatKeyMixin",
     "ria.JadeSeatKeyMixin",
+    "inbox.InboxCacheMixin",
     "inbox.InboxMenuMixin",
     "inbox.InboxReminderMixin",
     "search.JeiDisplayMixin",
