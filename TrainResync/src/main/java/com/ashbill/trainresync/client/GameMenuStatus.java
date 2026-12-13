@@ -4,13 +4,14 @@ import com.cinemamod.mcef.MCEF;
 import com.ashbill.trainresync.config.TrainResyncConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -35,7 +36,11 @@ public final class GameMenuStatus {
             new Node("mc1", 25591), new Node("mc5", 25591),
             new Node("mc2", 25590), new Node("mc6", 25590));
     private static volatile long lastRead = Long.MIN_VALUE;
-    private static ScheduledExecutorService probes;
+    private static final ScheduledExecutorService PROBES = Executors.newScheduledThreadPool(4, task -> {
+        Thread thread = new Thread(task, "Niijima menu ping");
+        thread.setDaemon(true);
+        return thread;
+    });
     private static TrainResyncConfig.GameMenu settings = TrainResyncConfig.GameMenu.DEFAULT;
 
     private GameMenuStatus() {}
@@ -49,12 +54,26 @@ public final class GameMenuStatus {
             } catch (java.io.IOException failure) {
                 com.mojang.logging.LogUtils.getLogger().warn("Using default game menu timings", failure);
             }
+            MinecraftForge.EVENT_BUS.addListener(GameMenuStatus::stop);
             Bridge.install();
         });
     }
 
+    // Minecraft's Util clock can call GLFW after the window has shut down.
+    private static long nowMs() {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+    }
+
+    private static synchronized void stop(GameShuttingDownEvent event) {
+        PROBES.shutdownNow();
+    }
+
+    private static synchronized void schedule(Node node, long delayMs) {
+        if (!PROBES.isShutdown()) PROBES.schedule(node::probe, delayMs, TimeUnit.MILLISECONDS);
+    }
+
     private static boolean active() {
-        return lastRead != Long.MIN_VALUE && Util.getMillis() - lastRead < settings.inactiveTimeoutMs()
+        return !PROBES.isShutdown() && lastRead != Long.MIN_VALUE && nowMs() - lastRead < settings.inactiveTimeoutMs()
                 && Minecraft.getInstance().level == null;
     }
 
@@ -66,12 +85,7 @@ public final class GameMenuStatus {
         }
 
         private static void register() {
-            probes = Executors.newScheduledThreadPool(4, task -> {
-                Thread thread = new Thread(task, "Niijima menu ping");
-                thread.setDaemon(true);
-                return thread;
-            });
-            for (Node node : NODES) probes.execute(node::probe);
+            for (Node node : NODES) schedule(node, 0);
             var config = new CefMessageRouter.CefMessageRouterConfig("niijimaServerStatus", "niijimaCancelServerStatus");
             MCEF.getClient().getHandle().addMessageRouter(CefMessageRouter.create(config, new CefMessageRouterHandlerAdapter() {
                 @Override
@@ -86,7 +100,7 @@ public final class GameMenuStatus {
                         return true;
                     }
                     if (!"read".equals(request)) return false;
-                    lastRead = Util.getMillis();
+                    lastRead = nowMs();
                     JsonObject result = new JsonObject();
                     JsonObject nodes = new JsonObject();
                     for (Node node : NODES) {
@@ -131,7 +145,7 @@ public final class GameMenuStatus {
         }
 
         private void probe() {
-            long started = Util.getMillis();
+            long started = nowMs();
             try {
                 if (!active()) return;
                 ServerStatusPinger pinger = new ServerStatusPinger();
@@ -139,12 +153,12 @@ public final class GameMenuStatus {
                 data.ping = -1;
                 try {
                     pinger.pingServer(data, () -> {});
-                    while (active() && Util.getMillis() - started < settings.probeTimeoutMs() && data.ping < 0) {
+                    while (active() && nowMs() - started < settings.probeTimeoutMs() && data.ping < 0) {
                         pinger.tick();
                         Thread.sleep(50);
                     }
                     JsonObject next = new JsonObject();
-                    if (active() && data.ping >= 0 && Util.getMillis() - started < settings.probeTimeoutMs()) {
+                    if (active() && data.ping >= 0 && nowMs() - started < settings.probeTimeoutMs()) {
                         next.addProperty("ms", data.ping);
                         if (data.players != null) {
                             next.addProperty("players", data.players.online());
@@ -164,7 +178,7 @@ public final class GameMenuStatus {
                 snapshot = new JsonObject();
             } finally {
                 if (!Thread.currentThread().isInterrupted())
-                    probes.schedule(this::probe, Math.max(50, settings.probeIntervalMs() - (Util.getMillis() - started)), TimeUnit.MILLISECONDS);
+                    schedule(this, Math.max(50, settings.probeIntervalMs() - (nowMs() - started)));
             }
         }
     }
