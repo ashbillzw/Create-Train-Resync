@@ -57,6 +57,8 @@ dependencies {
     implementation fg.deobf("local:ctl-forge:${ctl_version}")
     implementation fg.deobf("local:touhoulittlemaid:${touhoulittlemaid_version}")
     // Published Forge artifacts, no patched classes on the classpath.
+    compileOnly "local:Steam_Rails:1.6.7+forge-mc1.20.1"
+    compileOnly files(zipTree("libs/create-${create_version}.jar").matching { include "META-INF/jarjar/Registrate-*.jar" })
     // Inbox ships JiuCore as a nested JAR. Both are only needed here for compilation.
     compileOnly "local:Inbox:1.20.1-1.2.1:all"
     compileOnly "local:jiucore-1.20.1:0.0.3-a3"

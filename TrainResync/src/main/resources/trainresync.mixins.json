@@ -96,6 +96,8 @@
   ],
   "client": [
     "client.BackgroundLaunchMixin",
+    "client.MaidStorageScrollMixin",
+    "railways.BogeyMenuMixin",
     "ria.SeatKeyMixin",
     "ria.JadeSeatKeyMixin",
     "inbox.InboxCacheMixin",

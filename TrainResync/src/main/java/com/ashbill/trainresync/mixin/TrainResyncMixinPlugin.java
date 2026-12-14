@@ -52,6 +52,11 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
         String prefix = "com.ashbill.trainresync.mixin.";
         if (mixinClassName.equals(prefix + "client.BackgroundLaunchMixin"))
             return Boolean.getBoolean("niijima.background");
+        if (mixinClassName.equals(prefix + "client.MaidStorageScrollMixin")) {
+            var storage = mods.getModFileById("maid_storage_manager");
+            return storage != null && storage.getMods().stream().anyMatch(mod ->
+                    mod.getModId().equals("maid_storage_manager") && mod.getVersion().toString().equals("1.15.6"));
+        }
         if (mixinClassName.equals(prefix + "ria.SeatKeyMixin")) return hasMods(mods, "riautomobility");
         if (mixinClassName.equals(prefix + "ria.JadeSeatKeyMixin")) return hasMods(mods, "riautomobility", "jade", "jei");
         if (mixinClassName.startsWith(prefix + "vvvf.")) {
@@ -76,6 +81,7 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
             return com.ashbill.trainresync.config.NiijimaPack.MANAGED;
         if (mixinClassName.equals(prefix + "localization.RplClientMessageMixin"))
             return hasMods(mods, "ritchiesprojectilelib");
+        if (mixinClassName.startsWith(prefix + "railways.")) return hasMods(mods, "railways");
         if (mixinClassName.startsWith(prefix + "chloride.")) return hasMods(mods, "chloride");
         if (mixinClassName.startsWith(prefix + "create.")) return hasMods(mods, "create");
         if (mixinClassName.startsWith(prefix + "cookery.")) return hasMods(mods, "kaleidoscope_cookery", "farmersdelight");
