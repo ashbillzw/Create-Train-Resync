@@ -8,6 +8,9 @@ import net.minecraft.world.entity.player.Player;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.fml.ModList;
 import org.slf4j.Logger;
@@ -15,13 +18,22 @@ import org.slf4j.Logger;
 /** UUID delivery runs on the server thread. Live UI and command replies never create mail. */
 public record PlayerNotice(String sender, String title, String body) {
     private static final Logger LOGGER = LogUtils.getLogger();
+    public enum Mode { CHAT, CHAT_OR_MAIL, TITLE }
 
     public void send(MinecraftServer server, UUID target, boolean mailIfOffline) {
+        send(server, target, mailIfOffline ? Mode.CHAT_OR_MAIL : Mode.CHAT);
+    }
+
+    public void send(MinecraftServer server, UUID target, Mode mode) {
         var player = server.getPlayerList().getPlayer(target);
-        if (player != null) {
+        if (player == null) {
+            if (mode == Mode.CHAT_OR_MAIL) mail(target);
+        } else if (mode == Mode.TITLE) {
+            player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.empty()));
+            player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+        } else {
             chat(player, Component.literal("【" + sender + "】" + body));
-        } else if (mailIfOffline) {
-            mail(target);
         }
     }
 

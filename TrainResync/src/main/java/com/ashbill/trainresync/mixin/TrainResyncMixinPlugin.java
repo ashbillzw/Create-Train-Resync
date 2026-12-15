@@ -85,6 +85,11 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith(prefix + "chloride.")) return hasMods(mods, "chloride");
         if (mixinClassName.startsWith(prefix + "create.")) return hasMods(mods, "create");
         if (mixinClassName.startsWith(prefix + "cookery.")) return hasMods(mods, "kaleidoscope_cookery", "farmersdelight");
+        if (mixinClassName.equals(prefix + "AutoRestartTaskMixin")) {
+            var restart = mods.getModFileById("auto_restart");
+            return restart != null && restart.getMods().stream().anyMatch(mod ->
+                    mod.getModId().equals("auto_restart") && mod.getVersion().toString().equals("2.0.2"));
+        }
         if (mixinClassName.startsWith(prefix + "inbox.")) return hasMods(mods, "email");
         if (mixinClassName.startsWith(prefix + "kubejs.")) return hasMods(mods, "kubejs");
         if (mixinClassName.startsWith(prefix + "oei.")) {

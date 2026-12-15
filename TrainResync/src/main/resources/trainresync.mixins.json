@@ -6,6 +6,7 @@
   "refmap": "trainresync.refmap.json",
   "plugin": "com.ashbill.trainresync.mixin.TrainResyncMixinPlugin",
   "mixins": [
+    "AutoRestartTaskMixin",
     "cauldron.AbstractCauldronBlockMixin",
     "cauldron.AmendmentsForgeMixin",
     "cauldron.BlockStateBaseMixin",
