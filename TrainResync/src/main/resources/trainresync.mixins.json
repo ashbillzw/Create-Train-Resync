@@ -107,6 +107,7 @@
     "xaeros.XaeroPauseScreenOverrideMixin",
     "client.BackgroundLaunchMixin",
     "client.MaidStorageScrollMixin",
+    "client.BinocularVoiceKeyMixin",
     "railways.BogeyMenuMixin",
     "ria.SeatKeyMixin",
     "ria.JadeSeatKeyMixin",

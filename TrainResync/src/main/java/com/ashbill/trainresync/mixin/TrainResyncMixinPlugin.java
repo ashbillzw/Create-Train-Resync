@@ -57,6 +57,7 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
             return storage != null && storage.getMods().stream().anyMatch(mod ->
                     mod.getModId().equals("maid_storage_manager") && mod.getVersion().toString().equals("1.15.6"));
         }
+        if (mixinClassName.equals(prefix + "client.BinocularVoiceKeyMixin")) return hasMods(mods, "voicechat", "create_radar");
         if (mixinClassName.equals(prefix + "ria.SeatKeyMixin")) return hasMods(mods, "riautomobility");
         if (mixinClassName.equals(prefix + "ria.JadeSeatKeyMixin")) return hasMods(mods, "riautomobility", "jade", "jei");
         if (mixinClassName.startsWith(prefix + "vvvf.")) {
