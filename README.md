@@ -43,3 +43,15 @@ powershell -File "D:\mydata\Agents\Minecraft相关\临时测试\TrainResync-铁�
 TrainResync 自有代码（含 VVVF 兼容层）沿用 [MIT 许可](LICENSE)。独立安装的 Create VVVF Simulator Forge 1.2.1 采用 GPL-3.0，VVVF Simulator Library 1.0.6 采用 MIT。详见 [VVVF-NOTICE](TrainResync/src/main/resources/META-INF/licenses/VVVF-NOTICE.txt)。JAR 内的 META-INF/sources/trainresync.zip 随附本次 TrainResync 构建源码。
 
 轮轨录音 `Run_Ballast25m.wav` 来自 BVE Workshop 的[《阪急9300系　モータ音データ素材》](https://bvews.jpn.org/materials/sound-materials/)，原文件未修改，适用 [CC BY-NC 2.1 日本](https://creativecommons.org/licenses/by-nc/2.1/jp/)，限非商业使用。再分发时请随录音保留[作者的日文 Readme 原件（Shift_JIS）](TrainResync/src/main/resources/META-INF/licenses/BVE-Workshop.txt)。
+
+## Create 6 列车地图回移（1.6.0.do）
+
+在 Create 0.5.1.j 上为 FTB Chunks 和 Xaero 全屏地图显示轨道、车站与列车。客户端与服务端都装有支持该协议的 TrainResync 时才同步列车位置。旧存档没有地图车色，沿用上游默认色。图层开关和主题保存在 `config/trainresync-map-client.toml`。
+
+编译时将 `ftb-chunks-forge-2001.3.8.jar`、`ftb-library-forge-2001.2.13.jar`、`xaeroworldmap-forge-1.20.1-1.47.0.jar` 和其他本地依赖放入 `TrainResync/libs` 或 `NIIJIMA_MODS_DIR`。构建从 Xaero 原包读取嵌套的 XaeroLib，不将地图模组打入成品。上游版本和许可见 [Create-trainmap-sources](TrainResync/src/main/resources/META-INF/licenses/Create-trainmap-sources.txt)。
+
+## 时刻表途中执行与播放唱片（1.6.0.dp）
+
+在「前往车站」和 Steam ’n’ Rails「前往路径点」底部编辑途中动作。发车后按游戏秒计时，距目的地按导航剩余距离判断。每组在本段行程中触发一次，可调整限速、修改时刻表标题、发送无线红石信号或播放唱片。动作按列表顺序执行，不等待音乐结束。
+
+编译时把 `netmusic-1.5.2-forge+mc1.20.1.jar` 放在 `TrainResync/libs` 或 `NIIJIMA_MODS_DIR`，成品不内嵌 Net Music。安装 Net Music 后也可单独插入「播放唱片」。点击槽位复制曲目信息，不消耗唱片。联机播放需要两端都支持该指令，并能访问曲目对应的 HTTP(S) 音源。

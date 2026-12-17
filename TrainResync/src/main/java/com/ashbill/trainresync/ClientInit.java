@@ -35,6 +35,7 @@ public class ClientInit {
     private static boolean isDebugMode = false;
 
     public static void init() {
+        com.ashbill.trainresync.compat.trainmap.TrainMapConfig.register();
         MinecraftForge.EVENT_BUS.register(ClientInit.class);
     }
 

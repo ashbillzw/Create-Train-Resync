@@ -1,6 +1,10 @@
 package com.ashbill.trainresync.test;
 
+import com.ashbill.trainresync.schedule.EnRoute;
 import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.schedule.destination.ChangeThrottleInstruction;
+import com.simibubi.create.content.trains.schedule.destination.ChangeTitleInstruction;
+import com.simibubi.create.content.trains.station.GlobalStation;
 import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleEntry;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
@@ -14,6 +18,7 @@ import net.minecraft.nbt.Tag;
 
 final class ScheduleEntryRegression {
     static void run() {
+        enRoute();
         var train = new Train(new UUID(0, 1), null, null, List.of(), List.of(), false);
         var runtime = train.runtime;
         var schedule = new Schedule();
@@ -54,5 +59,67 @@ final class ScheduleEntryRegression {
                     || groups.size() != 2 || !groups.getCompound(0).isEmpty() || !groups.getCompound(1).isEmpty())
                 throw new AssertionError("A new stop inherited old waits or accumulated extra slots");
         }
+    }
+
+    private static void enRoute() {
+        Train train = new Train(new UUID(0, 2), null, null, List.of(), List.of(), false);
+        ScheduleRuntime runtime = train.runtime;
+        var schedule = new Schedule();
+        var stop = new ScheduleEntry();
+        stop.instruction = new DestinationInstruction();
+        schedule.entries.add(stop);
+        var departure = new EnRoute.Group(false, 1);
+        var speed = new ChangeThrottleInstruction();
+        speed.getData().putInt("Value", 60);
+        departure.actions.add(speed);
+        var approach = new EnRoute.Group(true, 800);
+        var title = new ChangeTitleInstruction();
+        title.getData().putString("Text", "Express");
+        approach.actions.add(title);
+        var slow = new ChangeThrottleInstruction();
+        slow.getData().putInt("Value", 35);
+        approach.actions.add(slow);
+        EnRoute.groups(stop).addAll(List.of(departure, approach));
+
+        runtime.setSchedule(schedule, false);
+        runtime.state = ScheduleRuntime.State.IN_TRANSIT;
+        train.navigation.destination = new GlobalStation();
+        train.navigation.distanceToDestination = 850;
+        train.throttle = 1;
+        for (int i = 0; i < 25; i++) runtime.tick(null);
+        train.speed = .1;
+        for (int i = 0; i < 19; i++) runtime.tick(null);
+        runtime.paused = true;
+        runtime.tick(null);
+        if (train.throttle != 1) throw new AssertionError("Premature departure action");
+        runtime.paused = false;
+        runtime.read(runtime.write());
+        runtime.tick(null);
+        if (Math.abs(train.throttle - .6) > 1e-5) throw new AssertionError("Missed departure after reload");
+
+        train.navigation.distanceToDestination = 800;
+        runtime.tick(null);
+        var saved = runtime.write();
+        if (Math.abs(train.throttle - .35) > 1e-5 || !"Express".equals(saved.getString("TrainResyncRouteTitle"))
+                || runtime.currentEntry != 0 || runtime.state != ScheduleRuntime.State.IN_TRANSIT)
+            throw new AssertionError("Distance actions or schedule cursor incorrect");
+        runtime.read(saved);
+        train.throttle = .8;
+        train.navigation.distanceToDestination = 950;
+        runtime.tick(null);
+        train.navigation.distanceToDestination = 790;
+        runtime.tick(null);
+        runtime.destinationReached();
+        if (train.throttle != .8 || runtime.write().contains("TrainResyncJourney"))
+            throw new AssertionError("Re-fired a completed action or leaked progress into the next leg");
+
+        // The next loop can pass the last distance threshold and clear its target in the same tick.
+        runtime.state = ScheduleRuntime.State.IN_TRANSIT;
+        train.navigation.distanceToDestination = 801;
+        runtime.tick(null);
+        if (train.throttle != .8) throw new AssertionError("Distance action fired too soon");
+        train.navigation.destination = null;
+        runtime.destinationReached();
+        if (Math.abs(train.throttle - .35) > 1e-5) throw new AssertionError("Missed final approach");
     }
 }

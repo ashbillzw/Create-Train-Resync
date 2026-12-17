@@ -1,0 +1,12 @@
+{
+  "trainresync.schedule.instruction.play_disc": "レコードを再生",
+  "trainresync.schedule.play_disc.slot": "レコードを消費せずに曲をコピー",
+  "trainresync.route.section": "走行中の動作",
+  "trainresync.route.add_condition": "条件を追加",
+  "trainresync.route.add_action": "動作を追加",
+  "trainresync.route.eligible": "走行中に実行可能",
+  "trainresync.route.departure": "発車から",
+  "trainresync.route.distance": "目的地まで",
+  "trainresync.route.seconds": "秒",
+  "trainresync.route.meters": "m"
+}

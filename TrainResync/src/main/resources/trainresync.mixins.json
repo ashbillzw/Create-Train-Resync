@@ -6,6 +6,7 @@
   "refmap": "trainresync.refmap.json",
   "plugin": "com.ashbill.trainresync.mixin.TrainResyncMixinPlugin",
   "mixins": [
+    "create.TrainMapStatusAccessor",
     "AutoRestartTaskMixin",
     "cauldron.AbstractCauldronBlockMixin",
     "cauldron.AmendmentsForgeMixin",
@@ -57,6 +58,8 @@
     "create.TrackTargetDebugAccessor",
     "create.RailwaySavedDataMixin",
     "create.ScheduleRuntimeMixin",
+    "create.schedule.EnRouteEntryMixin",
+    "create.schedule.EnRouteRuntimeMixin",
     "create.ElevatorContactBlockEntityMixin",
     "create.ElevatorRecallMixin",
     "create.RailwayWatchdogMixin",
@@ -96,6 +99,12 @@
     "vanilla.DedicatedServerRconMixin"
   ],
   "client": [
+    "create.TrainMapGraphMixin",
+    "create.schedule.client.ScheduleScreenMixin",
+    "create.schedule.client.ChangeThrottleInstructionMixin",
+    "xaeros.XaeroFullscreenMapAccessor",
+    "xaeros.XaeroFullscreenMapMixin",
+    "xaeros.XaeroPauseScreenOverrideMixin",
     "client.BackgroundLaunchMixin",
     "client.MaidStorageScrollMixin",
     "railways.BogeyMenuMixin",

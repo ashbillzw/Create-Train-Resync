@@ -77,15 +77,24 @@ public final class ScheduleMixinHost {
             if (audio) {
                 HeatReadTest.run();
                 VvvfWeavingTest.run();
+                for (String type : List.of("ScheduleScreen", "destination.ChangeThrottleInstruction")) {
+                    String target = "com.simibubi.create.content.trains.schedule." + type;
+                    byte[] gui = Launch.classLoader.getClassBytes(target);
+                    for (var transformer : Launch.classLoader.getTransformers())
+                        gui = transformer.transform(target, target, gui);
+                    System.out.println("Verified schedule editor mixins: " + type + " " + gui.length);
+                }
                 return;
             }
-            String target = "com.simibubi.create.content.trains.schedule.ScheduleRuntime";
-            byte[] bytes = Launch.classLoader.getClassBytes(target);
-            for (var transformer : Launch.classLoader.getTransformers())
-                bytes = transformer.transform(target, target, bytes);
-            // Define the woven class before loading the test that references it.
-            Class<?> samePackage = Class.forName(target + "$State", false, ScheduleMixinHost.class.getClassLoader());
-            MethodHandles.privateLookupIn(samePackage, MethodHandles.lookup()).defineClass(bytes);
+            String pkg = "com.simibubi.create.content.trains.schedule.";
+            Class<?> anchor = Class.forName(pkg + "ScheduleRuntime$State", false, ScheduleMixinHost.class.getClassLoader());
+            var lookup = MethodHandles.privateLookupIn(anchor, MethodHandles.lookup());
+            for (String target : List.of(pkg + "ScheduleEntry", pkg + "ScheduleRuntime")) {
+                byte[] bytes = Launch.classLoader.getClassBytes(target);
+                for (var transformer : Launch.classLoader.getTransformers())
+                    bytes = transformer.transform(target, target, bytes);
+                lookup.defineClass(bytes);
+            }
             ScheduleEntryRegression.run();
         }
     }

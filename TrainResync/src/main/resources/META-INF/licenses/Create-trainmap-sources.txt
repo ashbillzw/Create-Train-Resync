@@ -1,0 +1,7 @@
+Create train map backport for Minecraft Forge 1.20.1, Create 0.5.1.j
+https://github.com/Creators-of-Create/Create
+Java code adapted from 588124239, compat/trainmap, foundation/mixin/compat/xaeros,
+foundation/gui/AllGuiTextures, foundation/render/RenderTypes and BezierConnection.
+See Create-58812423-LICENSE.md (code).
+Textures (widgets.png, trainmap_sprite_sheet.png) and train_map translations
+from 6cd9c9be090b2aece847df6783f9b55b358c5ad6 under Create-6cd9c9be-LICENSE.txt.

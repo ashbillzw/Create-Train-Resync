@@ -1,0 +1,17 @@
+{
+  "create.train_map.cannot_traverse_section": "  Cannot fully traverse",
+  "create.train_map.conductor_missing": " <!> Conductor Missing",
+  "create.train_map.derailed": " <!> Derailed",
+  "create.train_map.for_other_train": "  for %1$s",
+  "create.train_map.fuel_boosted": " Fuel boosted ✔",
+  "create.train_map.navigation_failed": " <!> Navigation Failed",
+  "create.train_map.player_controlled": " -> Controlled by Player",
+  "create.train_map.redstone_powered": "  Redstone Powered",
+  "create.train_map.schedule_interrupted": " <!> Schedule Interrupted",
+  "create.train_map.section_reserved": "  Section reserved",
+  "create.train_map.toggle": "Train network overlay",
+  "create.train_map.train_at_station": " >| %1$s",
+  "create.train_map.train_moving_to_station": " >> %1$s (%2$sm)",
+  "create.train_map.train_owned_by": "by %1$s",
+  "create.train_map.waiting_at_signal": " Waiting at Signal"
+}
