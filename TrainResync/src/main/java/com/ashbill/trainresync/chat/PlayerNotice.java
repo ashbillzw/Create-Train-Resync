@@ -30,7 +30,7 @@ public record PlayerNotice(String sender, String title, String body) {
             if (mode == Mode.CHAT_OR_MAIL) mail(target);
         } else if (mode == Mode.TITLE) {
             player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.empty()));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(body)));
             player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
         } else {
             chat(player, Component.literal("【" + sender + "】" + body));

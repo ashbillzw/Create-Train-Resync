@@ -33,7 +33,7 @@ abstract class AutoRestartTaskMixin {
             Operation<Void> original, @Local Duration remaining) {
         long seconds = remaining.getSeconds();
         String time = seconds % 60 == 0 ? seconds / 60 + " 分钟" : seconds + " 秒";
-        trainresync$warn(time + "后重启");
+        trainresync$warn(time + "后重启", "服务器例行维护");
     }
 
     // AutoRestart 2.0.2 calls restart() for empty, low TPS and scheduled restarts, in that order.
@@ -41,7 +41,7 @@ abstract class AutoRestartTaskMixin {
             target = "Lde/geheimagentnr1/auto_restart/task/AutoRestartTask;restart()V"), cancellable = true, require = 1)
     private void trainresync$lowTps(CallbackInfo ci) {
         trainresync$remaining = 10;
-        trainresync$warn("低 TPS，10 秒后重启");
+        trainresync$warn("10 秒后重启", "服务器 TPS 低于阈值");
         ci.cancel();
     }
 
@@ -57,11 +57,11 @@ abstract class AutoRestartTaskMixin {
     }
 
     @Unique
-    private void trainresync$warn(String text) {
-        LogUtils.getLogger().info("AutoRestart title: {}", text);
+    private void trainresync$warn(String title, String subtitle) {
+        LogUtils.getLogger().info("AutoRestart title: {} ({})", title, subtitle);
         MinecraftServer current = server;
         current.execute(() -> {
-            var notice = new PlayerNotice("服务器", text, "");
+            var notice = new PlayerNotice("服务器", title, subtitle);
             for (var player : current.getPlayerList().getPlayers())
                 notice.send(current, player.getUUID(), PlayerNotice.Mode.TITLE);
         });

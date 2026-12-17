@@ -81,10 +81,15 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
             return com.ashbill.trainresync.config.NiijimaPack.MANAGED;
         if (mixinClassName.equals(prefix + "localization.RplClientMessageMixin"))
             return hasMods(mods, "ritchiesprojectilelib");
+        if (mixinClassName.startsWith(prefix + "xaeros.")) return hasMods(mods, "xaeroworldmap");
         if (mixinClassName.startsWith(prefix + "railways.")) return hasMods(mods, "railways");
         if (mixinClassName.startsWith(prefix + "chloride.")) return hasMods(mods, "chloride");
         if (mixinClassName.startsWith(prefix + "create.")) return hasMods(mods, "create");
-        if (mixinClassName.startsWith(prefix + "cookery.")) return hasMods(mods, "kaleidoscope_cookery", "farmersdelight");
+        if (mixinClassName.equals(prefix + "cookery.StockpotCarrierMixin")) {
+            var cookery = mods.getModFileById("kaleidoscope_cookery");
+            return cookery != null && hasMods(mods, "farmersdelight") && cookery.getMods().stream().anyMatch(mod ->
+                    mod.getModId().equals("kaleidoscope_cookery") && mod.getVersion().toString().equals("1.7.0-forge+mc1.20.1"));
+        }
         if (mixinClassName.equals(prefix + "AutoRestartTaskMixin")) {
             var restart = mods.getModFileById("auto_restart");
             return restart != null && restart.getMods().stream().anyMatch(mod ->

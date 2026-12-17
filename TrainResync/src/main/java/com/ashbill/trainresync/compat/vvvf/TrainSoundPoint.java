@@ -32,8 +32,10 @@ public record TrainSoundPoint(long tick, Vec3 location, Vec3 offset, double dist
                 previous = null;
                 continue;
             }
-            front = PosHandler.convert(front, mc.level);
-            rear = PosHandler.convert(rear, mc.level);
+            if (net.minecraftforge.fml.ModList.get().isLoaded("create_vvvf_simulator")) {
+                front = PosHandler.convert(front, mc.level);
+                rear = PosHandler.convert(rear, mc.level);
+            }
             if (previous != null) best = nearer(ear, best, project(ear, previous, front));
             best = nearer(ear, best, project(ear, front, rear));
             previous = rear;
