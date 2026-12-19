@@ -39,6 +39,7 @@ public class TrainMapSyncClient {
 	@SubscribeEvent
 	public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
 		stopRequesting();
+		TrainMapRenderer.INSTANCE.resetData();
 	}
 
 	public static void stopRequesting() {

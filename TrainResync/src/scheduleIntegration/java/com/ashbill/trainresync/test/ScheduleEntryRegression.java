@@ -17,7 +17,30 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 final class ScheduleEntryRegression {
-    static void run() {
+    static void run() throws java.io.IOException {
+        var raw = net.minecraft.nbt.NbtIo.read(new java.io.File("plain-item.nbt"));
+        if (!Schedule.fromTag(raw).write().equals(raw)) throw new AssertionError("Plain Create item changed");
+        var old = new Train(UUID.randomUUID(), null, null, List.of(), List.of(), false);
+        for (String phase : List.of("moving", "stopped")) {
+            var saved = net.minecraft.nbt.NbtIo.read(new java.io.File("plain-" + phase + ".nbt"));
+            old.runtime.read(saved);
+            if (old.runtime.currentEntry != 1 || !old.runtime.write().equals(saved))
+                throw new AssertionError("Plain Create runtime changed: " + phase);
+            if (phase.equals("moving")) {
+                old.navigation.destination = new GlobalStation();
+                old.speed = .3;
+                old.runtime.tick(null);
+                if (old.runtime.state != ScheduleRuntime.State.IN_TRANSIT || old.runtime.currentEntry != 1)
+                    throw new AssertionError("Train interrupted");
+                old.navigation.destination = null;
+            } else {
+                for (int i = 0; i < 65; i++) old.runtime.tick(null);
+                if (old.runtime.state != ScheduleRuntime.State.PRE_TRANSIT || old.runtime.currentEntry != 2)
+                    throw new AssertionError("Old wait restarted or stalled");
+            }
+        }
+        System.out.println("Plain Create upgrade passed: item, moving train, 37-tick partial wait");
+        DoorRegression.run();
         enRoute();
         var train = new Train(new UUID(0, 1), null, null, List.of(), List.of(), false);
         var runtime = train.runtime;
@@ -68,11 +91,11 @@ final class ScheduleEntryRegression {
         var stop = new ScheduleEntry();
         stop.instruction = new DestinationInstruction();
         schedule.entries.add(stop);
-        var departure = new EnRoute.Group(false, 1);
+        var departure = new EnRoute.Group(EnRoute.Trigger.DEPART_TIME, 1);
         var speed = new ChangeThrottleInstruction();
         speed.getData().putInt("Value", 60);
         departure.actions.add(speed);
-        var approach = new EnRoute.Group(true, 800);
+        var approach = new EnRoute.Group(EnRoute.Trigger.APPROACH_DISTANCE, 800);
         var title = new ChangeTitleInstruction();
         title.getData().putString("Text", "Express");
         approach.actions.add(title);

@@ -25,15 +25,15 @@ public final class MappedFluids {
         return !roundTrip.isEmpty() && roundTrip.isFluidEqual(soft)
             ? "mapped:" + soft.fluidKey().location() : "";
     }
-    public static FluidStack contents(MilkAccess access) {
+    public static FluidStack contents(MilkAccess access, int stored) {
         var tile = (LiquidCauldronBlockTile)access;
         var soft = tile.getSoftFluidTank().getFluid();
         var type = access.trainresync$content();
         if (!managed(type) && !(type.equals("water") && tile.isGlowing()))
-            return CauldronContents.fluid(type, access.trainresync$milkAmount());
+            return CauldronContents.fluid(type, stored);
         if (tile.isGlowing()) soft = CauldronGlow.pack(soft);
         var result = SoftFluidStackImpl.toForgeFluid(soft.copyWithCount(1));
-        result.setAmount(access.trainresync$milkAmount());
+        result.setAmount(stored);
         return result;
     }
     /** Native containers still use their registered sizes, never the rounded visual amount. */

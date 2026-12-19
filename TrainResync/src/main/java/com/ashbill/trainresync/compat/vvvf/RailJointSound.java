@@ -26,7 +26,7 @@ public class RailJointSound {
     private static int selected = RUN;
     private static volatile RollingRun[] audible = new RollingRun[0];
     private final RollingRun run = new RollingRun();
-    private double packetSpeed, volume = 1, filteredSpeed;
+    private double packetSpeed, filteredSpeed;
     private long packetTick = Long.MIN_VALUE;
     private record Hit(ClientLevel level, long tick, double fraction, Vec3 pos, float volume, float pitch) {}
     private static final List<Hit> pending = new ArrayList<>();
@@ -56,13 +56,11 @@ public class RailJointSound {
 
     private static int select(int choice) {
         selected = choice;
-        trains.clear();
-        pending.clear();
-        audible = new RollingRun[0];
+        clear();
         return 1;
     }
 
-    public static void sync(Train train, double speed, int tone, int volume) {
+    public static void sync(Train train, double speed, int tone) {
         if (tone == 0) {
             trains.remove(train);
             return;
@@ -72,7 +70,6 @@ public class RailJointSound {
         if (sound == null || level == null) return;
         sound.packetSpeed = Math.abs(speed);
         sound.packetTick = level.getGameTime();
-        sound.volume = volume / 100.0;
     }
 
     public static void mix(double[] left, double[] right) {
@@ -99,8 +96,7 @@ public class RailJointSound {
     }
 
     // One synthetic phrase per train. A nearby carriage supplies only motion and a world-space source.
-    private void advance(ClientLevel level) {
-        if (from == null) return;
+    private void advance(ClientLevel level, Train train) {
         Vec3 old = from, pos = to;
         from = to = null;
         long tick = level.getGameTime();
@@ -114,7 +110,7 @@ public class RailJointSound {
             filteredSpeed = !continuous ? speed : filteredSpeed + .25 * (speed - filteredSpeed);
             if (speed == 0 && filteredSpeed < .05) filteredSpeed = 0;
             double near = Math.max(0, 1 - source.distance() / 32);
-            run.set(filteredSpeed, near * volume, source.pan(), Configs.sample_rate.get());
+            run.set(filteredSpeed, near * (((TrainTone) train).niijima$getVolume() / 100.0), source.pan(), Configs.sample_rate.get());
             return;
         }
         if (distance < 0.0001) return;
@@ -143,7 +139,9 @@ public class RailJointSound {
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
+
+    private static void clear() {
         trains.clear();
         pending.clear();
         audible = new RollingRun[0];
@@ -163,17 +161,14 @@ public class RailJointSound {
             return;
         }
         if (mc.isPaused()) return;
-        if (selected == RUN) {
-            var nearby = new ArrayList<RollingRun>();
-            for (var sound : trains.values()) {
-                if (sound.from == null) continue;
-                sound.advance(mc.level);
-                nearby.add(sound.run);
-            }
-            audible = nearby.toArray(RollingRun[]::new);
-        } else {
-            for (var sound : trains.values()) sound.advance(mc.level);
+        var nearby = selected == RUN ? new ArrayList<RollingRun>() : null;
+        for (var entry : trains.entrySet()) {
+            var sound = entry.getValue();
+            if (sound.from == null) continue;
+            sound.advance(mc.level, entry.getKey());
+            if (nearby != null) nearby.add(sound.run);
         }
+        if (nearby != null) audible = nearby.toArray(RollingRun[]::new);
         playDue(0);
     }
 

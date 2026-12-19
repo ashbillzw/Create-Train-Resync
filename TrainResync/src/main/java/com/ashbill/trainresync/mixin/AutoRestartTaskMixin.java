@@ -63,7 +63,7 @@ abstract class AutoRestartTaskMixin {
         current.execute(() -> {
             var notice = new PlayerNotice("服务器", title, subtitle);
             for (var player : current.getPlayerList().getPlayers())
-                notice.send(current, player.getUUID(), PlayerNotice.Mode.TITLE);
+                notice.sendTitle(player);
         });
     }
 }

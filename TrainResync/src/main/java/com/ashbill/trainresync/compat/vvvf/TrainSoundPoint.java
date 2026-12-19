@@ -20,6 +20,7 @@ public record TrainSoundPoint(long tick, Vec3 location, Vec3 offset, double dist
         if (cached != null && cached.tick == tick) return cached;
         Vec3 ear = mc.cameraEntity.getEyePosition();
         Vec3 best = null, previous = null;
+        boolean vvvf = net.minecraftforge.fml.ModList.get().isLoaded("create_vvvf_simulator");
         for (Carriage car : train.carriages) {
             var dce = car.getDimensionalIfPresent(mc.level.dimension());
             var entity = dce == null ? null : dce.entity.get();
@@ -32,7 +33,7 @@ public record TrainSoundPoint(long tick, Vec3 location, Vec3 offset, double dist
                 previous = null;
                 continue;
             }
-            if (net.minecraftforge.fml.ModList.get().isLoaded("create_vvvf_simulator")) {
+            if (vvvf) {
                 front = PosHandler.convert(front, mc.level);
                 rear = PosHandler.convert(rear, mc.level);
             }

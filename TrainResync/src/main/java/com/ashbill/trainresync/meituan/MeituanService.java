@@ -75,7 +75,6 @@ public final class MeituanService {
     private static final String PREFIX = "【美团】";
     private static final String ERROR = "暂时无法完成操作，请稍后重试。";
     private static final String CHANGED = "选单发生变化，请重新选择。";
-    private static final String[] COINS = {"sun", "crown", "cog", "sprocket", "bevel", "spur"};
 
     private static final TicketType<UUID> DELIVERY_SITE = TicketType.create("trainresync_delivery_site", UUID::compareTo);
     private final MinecraftServer server;
@@ -103,7 +102,10 @@ public final class MeituanService {
             item(id);
             config.foodGroups.getOrDefault(id, List.of()).forEach(MeituanService::item);
         }
-        for (String coin : COINS) item("numismatics:" + coin);
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("numismatics"))
+            throw new IllegalStateException("Meituan requires Numismatics");
+        for (var coin : dev.ithundxr.createnumismatics.content.backend.Coin.values())
+            item("numismatics:" + coin.getName());
     }
 
     @SubscribeEvent public static void start(ServerStartedEvent event) {
@@ -293,9 +295,10 @@ public final class MeituanService {
         boolean selecting = previous != null && index >= 0 && index < previous.rows().size();
         boolean linked = args.length == 2;
         if (linked && !selecting) message(player, CHANGED);
-        book.expireAnimals(viewer, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        book.expireAnimals(viewer, now);
         if (jobs.containsKey(viewer)) return;
-        if (courier.animals.size() < 5) {
+        if (courier.animals.size() < 5 && courier.orderTarget(now) > 0) {
             if (selecting && (previous.animals() != courier.animalRevision || previous.players() != book.playerRevision))
                 message(player, CHANGED);
             previews.remove(viewer);

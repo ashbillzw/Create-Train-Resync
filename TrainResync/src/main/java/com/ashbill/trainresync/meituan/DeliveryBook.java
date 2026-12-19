@@ -76,6 +76,11 @@ public final class DeliveryBook {
         // Existing saves use their full rolling history until an operator resets the quota.
         private int completionsSinceReset = DAILY_LIMIT;
 
+        int orderTarget(long now) {
+            int recent = (int) completed.stream().filter(time -> time > now - DAY).count();
+            return target(Math.min(recent, completionsSinceReset));
+        }
+
         public void resetAnimalCooldown() { completionsSinceReset = 0; }
 
         public void recordCompletion(long now) {
@@ -120,7 +125,6 @@ public final class DeliveryBook {
     public Preview preview(UUID viewer, double x, double z, long now, MeituanConfig config, Random random) {
         Courier courier = courier(viewer);
         courier.completed.removeIf(time -> time <= now - 7 * DAY);
-        int completed = (int) courier.completed.stream().filter(time -> time > now - DAY).count();
         Comparator<UUID> ranking = Comparator.comparing(id -> rank(viewer, playerRevision, courier.animalRevision, id));
         List<Order> selected = new ArrayList<>();
         requests.values().stream().filter(request -> !request.owner().equals(viewer))
@@ -128,7 +132,7 @@ public final class DeliveryBook {
                     Menu menu = courier.playerMenus.computeIfAbsent(request.id(), ignored -> menu(config, random));
                     selected.add(new Order(request.id(), request.owner(), request.name(), request.point(), menu, Long.MAX_VALUE));
                 });
-        int needed = Math.max(target(Math.min(completed, courier.completionsSinceReset)) - selected.size(), 0);
+        int needed = Math.max(courier.orderTarget(now) - selected.size(), 0);
         courier.animals.stream().sorted((a, b) -> ranking.compare(a.id(), b.id())).limit(needed).forEach(selected::add);
         selected.sort((a, b) -> ranking.compare(a.id(), b.id()));
         return new Preview(playerRevision, courier.animalRevision,

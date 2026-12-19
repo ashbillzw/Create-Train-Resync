@@ -40,10 +40,6 @@ public final class PlayDiscInstruction extends ScheduleInstruction {
         return List.of(Component.translatable("trainresync.schedule.play_disc.slot"));
     }
 
-    public static boolean accepts(ItemStack stack) {
-        return stack.isEmpty() || ItemMusicCD.getSongInfo(stack) != null;
-    }
-
     @Override
     public void setItem(int slot, ItemStack stack) {
         if (stack.isEmpty()) {

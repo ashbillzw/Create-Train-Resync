@@ -46,6 +46,13 @@ sourceSets {
     }
 }
 
+def localJar = { name ->
+    def local = file("libs/$name")
+    def mods = System.getenv('NIIJIMA_MODS_DIR')
+    local.exists() || !mods ? local : new File(mods, name)
+}
+def createJar = localJar("create-${create_version}.jar")
+
 dependencies {
     scheduleIntegrationImplementation('net.minecraft:launchwrapper:1.12') { transitive = false }
     scheduleIntegrationRuntimeOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
@@ -58,15 +65,14 @@ dependencies {
     implementation fg.deobf("local:touhoulittlemaid:${touhoulittlemaid_version}")
     // Published Forge artifacts, no patched classes on the classpath.
     compileOnly "local:Steam_Rails:1.6.7+forge-mc1.20.1"
+    compileOnly "local:watut-forge:1.20.1-1.2.3"
     compileOnly fg.deobf("local:netmusic:1.5.2-forge+mc1.20.1")
-    compileOnly files(zipTree("libs/create-${create_version}.jar").matching { include "META-INF/jarjar/Registrate-*.jar" })
+    compileOnly files(zipTree(createJar).matching { include "META-INF/jarjar/Registrate-*.jar" })
     // The supported map versions are supplied by the pack. Xaero bundles its own GUI library.
     compileOnly "local:ftb-chunks-forge:2001.3.8"
     compileOnly "local:ftb-library-forge:2001.2.13"
     compileOnly "local:xaeroworldmap-forge:1.20.1-1.47.0"
-    def xaeroMap = file('libs/xaeroworldmap-forge-1.20.1-1.47.0.jar')
-    if (!xaeroMap.exists() && System.getenv('NIIJIMA_MODS_DIR'))
-        xaeroMap = new File(System.getenv('NIIJIMA_MODS_DIR'), xaeroMap.name)
+    def xaeroMap = localJar('xaeroworldmap-forge-1.20.1-1.47.0.jar')
     compileOnly files(zipTree(xaeroMap).matching { include "META-INF/jarjar/xaerolib-*.jar" })
     // Inbox ships JiuCore as a nested JAR. Both are only needed here for compilation.
     compileOnly "local:Inbox:1.20.1-1.2.1:all"
@@ -172,36 +178,38 @@ ruleTests.each { taskName, entryPoint ->
     check.dependsOn ruleTest
 }
 
-tasks.register('scheduleEntryTest', JavaExec) {
-    dependsOn scheduleIntegrationClasses, tasks.named('jarJar')
+// Generate upgrade inputs in a separate JVM before any TrainResync mixins have been installed.
+tasks.register('plainCreateSchedule', JavaExec) {
+    dependsOn scheduleIntegrationClasses
     classpath = sourceSets.scheduleIntegration.runtimeClasspath
-    mainClass = 'com.ashbill.trainresync.test.ScheduleMixinHost'
+    mainClass = 'com.ashbill.trainresync.test.PlainCreateSchedule'
     workingDir = layout.buildDirectory.dir('schedule-entry-test').get().asFile
-    jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
-    doFirst {
-        workingDir.mkdirs()
-        args tasks.jarJar.archiveFile.get().asFile, file("libs/create-${create_version}.jar"),
-                forge_version, minecraft_version
-    }
+    doFirst { workingDir.mkdirs() }
 }
-check.dependsOn scheduleEntryTest
 
-tasks.register('vvvfWeavingTest', JavaExec) {
-    dependsOn scheduleIntegrationClasses, tasks.named('jarJar')
-    classpath = sourceSets.scheduleIntegration.runtimeClasspath
-    mainClass = 'com.ashbill.trainresync.test.ScheduleMixinHost'
-    jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
-    workingDir = layout.buildDirectory.dir('vvvf-weaving-test').get().asFile
-    doFirst {
-        workingDir.mkdirs()
-        args tasks.jarJar.archiveFile.get().asFile, file("libs/create-${create_version}.jar"),
-                forge_version, minecraft_version
-        def audioMods = classpath.files.findAll { it.name.startsWith('create_vvvf_simulator-') || it.name.startsWith('vvvf_simulator_lib-') }
-        assert audioMods.size() == 2
-        args audioMods
+[scheduleEntryTest: 'schedule-entry-test', vvvfWeavingTest: 'vvvf-weaving-test'].each { taskName, directory ->
+    def withAudio = taskName == 'vvvfWeavingTest'
+    def integrationTest = tasks.register(taskName, JavaExec) {
+        dependsOn scheduleIntegrationClasses, tasks.named('jarJar')
+        if (!withAudio) dependsOn 'plainCreateSchedule'
+        classpath = sourceSets.scheduleIntegration.runtimeClasspath
+        mainClass = 'com.ashbill.trainresync.test.ScheduleMixinHost'
+        workingDir = layout.buildDirectory.dir(directory).get().asFile
+        jvmArgs '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED'
+        doFirst {
+            workingDir.mkdirs()
+            args tasks.jarJar.archiveFile.get().asFile, createJar, forge_version, minecraft_version
+            if (withAudio) {
+                def audioMods = classpath.files.findAll {
+                    it.name.startsWith('create_vvvf_simulator-') || it.name.startsWith('vvvf_simulator_lib-')
+                }
+                assert audioMods.size() == 2
+                args audioMods
+            }
+        }
     }
+    check.dependsOn integrationTest
 }
-check.dependsOn vvvfWeavingTest
 
 // Keep the exact source with local builds, even before a release commit exists.
 def distributionSource = tasks.register('distributionSource', Zip) {

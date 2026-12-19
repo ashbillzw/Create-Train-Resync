@@ -106,7 +106,12 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
 
     @Inject(method = {"m_7856_", "init"}, at = @At("RETURN"))
     private void trainresync$restorePanel(CallbackInfo ci) {
-        if (trainresync$panel != null && editingDestination == null) trainresync$enterPanel();
+        if (trainresync$panelActive()) trainresync$enterPanel();
+    }
+
+    @Unique
+    private boolean trainresync$panelActive() {
+        return trainresync$panel != null && editingDestination == null;
     }
 
     @Unique
@@ -118,7 +123,7 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
 
     @Unique
     private void trainresync$syncInventory() {
-        if (trainresync$panel == null || editingDestination != null) return;
+        if (!trainresync$panelActive()) return;
         menu.targetSlotsActive = 0;
         menu.slotsActive = trainresync$panel.showsInventory() || !menu.getCarried().isEmpty();
         if (!menu.slotsActive) hoveredSlot = null;
@@ -140,7 +145,7 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
 
     @Inject(method = "renderSchedule", at = @At("RETURN"))
     private void trainresync$renderPanel(GuiGraphics g, int mx, int my, float partial, CallbackInfo ci) {
-        if (trainresync$panel == null || editingDestination != null) return;
+        if (!trainresync$panelActive()) return;
         for (Renderable widget : trainresync$background) widget.render(g, -1, -1, partial);
         g.fillGradient(0, 0, width, height, -1072689136, -804253680);
         trainresync$panel.render(g, font, leftPos, topPos, mx, my);
@@ -149,7 +154,7 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
 
     @Inject(method = "action", at = @At("HEAD"), cancellable = true)
     private void trainresync$panelAction(GuiGraphics g, double mx, double my, int click, CallbackInfoReturnable<Boolean> cir) {
-        if (trainresync$panel == null || editingDestination != null) return;
+        if (!trainresync$panelActive()) return;
         int x = (int) mx - leftPos;
         int y = (int) my - topPos;
         if (click >= 0) trainresync$handledButton = click + 1;
@@ -175,14 +180,14 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
 
     @Inject(method = {"m_6050_", "mouseScrolled"}, at = @At("HEAD"), cancellable = true)
     private void trainresync$scrollPanel(double x, double y, double delta, CallbackInfoReturnable<Boolean> cir) {
-        if (trainresync$panel == null || editingDestination != null) return;
+        if (!trainresync$panelActive()) return;
         trainresync$panel.scroll((int) x, (int) y, delta);
         cir.setReturnValue(true);
     }
 
     @Inject(method = {"m_7933_", "keyPressed"}, at = @At("HEAD"), cancellable = true)
     private void trainresync$escapePanel(int key, int scancode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (trainresync$panel == null || editingDestination != null) return;
+        if (!trainresync$panelActive()) return;
         if (key != GLFW.GLFW_KEY_ESCAPE && !minecraft.options.keyInventory.isActiveAndMatches(
                 InputConstants.getKey(key, scancode))) return;
         if (menu.getCarried().isEmpty()) {

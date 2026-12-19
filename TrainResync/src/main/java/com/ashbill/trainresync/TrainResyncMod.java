@@ -23,6 +23,10 @@ public class TrainResyncMod {
     public TrainResyncMod() {
         com.ashbill.trainresync.meituan.DeliveryMarkers.init();
         com.ashbill.trainresync.compat.trainmap.TrainMapSync.init();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("create"))
+            net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus()
+                    .addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                            event.enqueueWork(com.ashbill.trainresync.schedule.DoorInstruction::register));
         if (net.minecraftforge.fml.ModList.get().isLoaded("netmusic")) {
             net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus()
                     .addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->

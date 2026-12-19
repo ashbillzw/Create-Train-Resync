@@ -2,6 +2,8 @@ package com.ashbill.trainresync.schedule.client;
 
 import com.ashbill.trainresync.schedule.EnRoute;
 import com.ashbill.trainresync.schedule.EnRoute.Group;
+import com.ashbill.trainresync.schedule.EnRoute.Trigger;
+import com.ashbill.trainresync.schedule.DoorInstruction;
 import com.ashbill.trainresync.schedule.PlayDiscInstruction;
 import com.simibubi.create.content.trains.schedule.Schedule;
 import com.simibubi.create.content.trains.schedule.ScheduleEntry;
@@ -44,11 +46,15 @@ public final class EnRoutePanel {
     private final Runnable close;
     private final List<ScheduleInstruction> options = new ArrayList<>();
     private Group addingTo;
+    private final boolean station;
     private boolean addingCondition;
+    private Group changing;
+    private int dropX;
     private int first;
 
     public EnRoutePanel(ScheduleEntry entry, BiConsumer<ScheduleInstruction, Consumer<Boolean>> edit, Runnable close) {
         this.groups = EnRoute.groups(entry);
+        station = entry.instruction.supportsConditions();
         this.edit = edit;
         this.close = close;
     }
@@ -75,6 +81,7 @@ public final class EnRoutePanel {
     public void back() {
         if (!addingCondition && addingTo == null) close.run();
         addingCondition = false;
+        changing = null;
         addingTo = null;
         hits.clear();
     }
@@ -83,8 +90,7 @@ public final class EnRoutePanel {
         addingTo = group;
         options.clear();
         for (var type : Schedule.INSTRUCTION_TYPES) {
-            var action = type.getSecond().get();
-            if (EnRoute.eligible(action)) options.add(action);
+            if (EnRoute.eligibleId(type.getFirst().toString())) options.add(type.getSecond().get());
         }
     }
 
@@ -126,29 +132,26 @@ public final class EnRoutePanel {
         hits.clear();
         frame(g, left - 2, top + 16);
         int x = left + 22, y = top + 34;
-        Component heading = text(addingCondition ? "add_condition" : addingTo != null ? "eligible" : "section");
+        Component heading = text(addingTo != null ? "add_action" : "section");
         g.drawString(font, heading, left + 126 - font.width(heading) / 2, top + 20, 0x505050, false);
         if (!addingCondition && addingTo == null && groups.size() < EnRoute.MAX_GROUPS) {
             Component add = Component.literal("+ ").append(text("add_condition"));
             int ax = left + 238 - font.width(add);
             g.drawString(font, add, ax, top + 20, 0x505050, false);
-            hits.add(new Hit(ax - 4, top + 15, font.width(add) + 8, add, () -> addingCondition = true, null));
+            hits.add(new Hit(ax - 4, top + 15, font.width(add) + 8, add, () -> dropdown(null, ax), null));
         }
         button(g, left + 225, y, addingCondition || addingTo != null ? AllIcons.I_CONFIG_BACK : AllIcons.I_CONFIRM,
                 null, this::back);
-        if (addingCondition) {
-            for (int i = 0; i < 2; i++) {
-                boolean distance = i == 1;
-                option(g, font, x, y + i * ROW_HEIGHT, text(distance ? "distance" : "departure"), () -> {
-                    groups.add(new Group(distance, distance ? 800 : 10));
-                    scrollTo(size() - ROWS);
-                    back();
-                });
-            }
-        } else if (addingTo != null) {
+        if (addingTo != null) {
+            int width = options.size() > ROWS ? WIDTH / 2 : WIDTH;
             for (int i = 0; i < options.size(); i++) {
                 ScheduleInstruction step = options.get(i);
-                option(g, font, x, y + i * ROW_HEIGHT, name(step), () -> add(addingTo, step));
+                int ox = x + i / ROWS * width, oy = y + i % ROWS * ROW_HEIGHT;
+                Component label = name(step);
+                g.fill(ox, oy, ox + width - 1, oy + 18, 0xff424548);
+                g.drawString(font, font.substrByWidth(label, width - 22).getString(), ox + 5, oy + 5, TEXT);
+                AllIcons.I_CONFIG_NEXT.render(g, ox + width - 18, oy + 1);
+                hits.add(new Hit(ox, oy, width, label, () -> add(addingTo, step), null));
             }
         } else {
             rows.clear();
@@ -158,7 +161,7 @@ public final class EnRoutePanel {
                 rows.add(new Row(group, null));
                 for (ScheduleInstruction step : group.actions) rows.add(new Row(group, step));
             }
-            scrollTo(first);
+            first = Math.min(first, Math.max(0, rows.size() - ROWS));
             for (int i = 0; i < ROWS && first + i < rows.size(); i++) {
                 Row row = rows.get(first + i);
                 int ry = y + i * ROW_HEIGHT;
@@ -172,6 +175,7 @@ public final class EnRoutePanel {
                 g.fill(x + WIDTH + 22, y + offset, x + WIDTH + 25, y + offset + thumb, CYAN);
             }
         }
+        if (addingCondition) renderDropdown(g, font, x, top + 18);
         for (Hit hit : hits)
             if (hit.contains(mx, my)) g.fill(hit.x, hit.y, hit.x + hit.width, hit.y + 18, 0x36ffffff);
     }
@@ -182,20 +186,47 @@ public final class EnRoutePanel {
         hits.add(new Hit(x, y, 18, hint, click, null));
     }
 
-    private void option(GuiGraphics g, Font font, int x, int y, Component label, Runnable click) {
-        g.fill(x, y, x + WIDTH, y + 18, 0xff424548);
-        g.drawString(font, label, x + 7, y + 5, TEXT);
-        AllIcons.I_CONFIG_NEXT.render(g, x + WIDTH - 18, y + 1);
-        hits.add(new Hit(x, y, WIDTH, null, click, null));
+    private void dropdown(Group group, int x) {
+        addingCondition = true;
+        changing = group;
+        dropX = x;
+    }
+
+    private void renderDropdown(GuiGraphics g, Font font, int left, int y) {
+        hits.clear();
+        int width = 126, x = Math.min(dropX, left + WIDTH - width);
+        String previous = null;
+        for (Trigger t : Trigger.values()) {
+            boolean disabled = t == Trigger.ARRIVE && !station;
+            g.fill(x, y, x + width, y + 18, changing != null && changing.trigger == t ? 0xff565d61 : 0xff343739);
+            if (previous != null && !previous.equals(t.label)) g.fill(x + 4, y, x + width - 4, y + 1, 0xff828788);
+            g.drawString(font, text(t.label), x + 6, y + 5, disabled ? 0xff818488 : TEXT);
+            Component unit = text(t.unit);
+            g.drawString(font, unit, x + width - 7 - font.width(unit), y + 5, disabled ? 0xff818488 : CYAN);
+            if (!disabled) hits.add(new Hit(x, y, width, null, () -> {
+                if (changing == null) {
+                    groups.add(new Group(t, t.initial));
+                    scrollTo(size() - ROWS);
+                } else if (changing.trigger != t) {
+                    changing.trigger = t;
+                    changing.value = t.initial;
+                }
+                back();
+            }, this::back));
+            previous = t.label;
+            y += 18;
+        }
     }
 
     private void condition(GuiGraphics g, Font font, int x, int y, Group group) {
         g.fill(x, y, x + WIDTH, y + 18, 0xff46494c);
         g.fill(x, y, x + 3, y + 18, CYAN);
-        g.drawString(font, text(group.distance ? "distance" : "departure"), x + 7, y + 5, GOLD);
-        g.drawCenteredString(font, Component.literal(group.value + " ").append(text(group.distance ? "meters" : "seconds")),
+        Component label = text(group.trigger.label);
+        g.drawString(font, font.substrByWidth(label, 49).getString(), x + 6, y + 5, GOLD);
+        for (int i = 0; i < 3; i++) g.fill(x + 57 + i, y + 8 + i, x + 62 - i, y + 9 + i, GOLD);
+        g.drawCenteredString(font, Component.literal(group.value + " ").append(text(group.trigger.unit)),
                 x + 118, y + 5, CYAN);
-        hits.add(new Hit(x, y, 68, REMOVE, null, () -> groups.remove(group)));
+        hits.add(new Hit(x, y, 68, REMOVE, () -> dropdown(group, x), () -> groups.remove(group)));
         for (int sign : new int[]{-1, 1}) {
             int sx = x + (sign == 1 ? 150 : 68);
             AllGuiTextures.BUTTON.render(g, sx, y);
@@ -208,8 +239,7 @@ public final class EnRoutePanel {
 
     private static void change(Group group, int direction) {
         int multiplier = Screen.hasControlDown() ? 100 : Screen.hasShiftDown() ? 10 : 1;
-        group.value = Mth.clamp(group.value + direction * multiplier, 1,
-                group.distance ? EnRoute.MAX_DISTANCE : EnRoute.MAX_SECONDS);
+        group.value = Mth.clamp(group.value + direction * multiplier, 0, group.trigger.max);
     }
 
     private void actionRow(GuiGraphics g, Font font, int x, int y, Group group, ScheduleInstruction step) {
@@ -219,7 +249,8 @@ public final class EnRoutePanel {
         var summary = step.getSummary();
         boolean disc = step instanceof PlayDiscInstruction;
         ItemStack stack = disc ? step.getItem(0) : summary.getFirst();
-        Component label = name(step);
+        Component label = step instanceof DoorInstruction
+                && !step.getId().equals(DoorInstruction.MODE) ? Component.empty() : name(step);
         int end = x + WIDTH - (disc ? 23 : 4);
         int start = x + (disc ? 13 : 32);
         int maxLabel = Math.min(84, font.width(label));
@@ -254,7 +285,7 @@ public final class EnRoutePanel {
                 return;
             }
             if (hit.slot != null) {
-                if (click == 0 && PlayDiscInstruction.accepts(cursor)) hit.slot.setItem(0, cursor.copyWithCount(1));
+                if (click == 0) hit.slot.setItem(0, cursor);
                 else if (click == 1 && cursor.isEmpty()) hit.slot.setItem(0, ItemStack.EMPTY);
                 return;
             }
@@ -266,6 +297,7 @@ public final class EnRoutePanel {
             }
             return;
         }
+        if (addingCondition && click >= 0) back();
     }
 
     public void scroll(int x, int y, double delta) {

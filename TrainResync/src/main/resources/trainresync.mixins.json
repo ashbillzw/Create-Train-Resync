@@ -60,6 +60,8 @@
     "create.ScheduleRuntimeMixin",
     "create.schedule.EnRouteEntryMixin",
     "create.schedule.EnRouteRuntimeMixin",
+    "create.schedule.TrainJourneyMixin",
+    "create.schedule.SlidingDoorMixin",
     "create.ElevatorContactBlockEntityMixin",
     "create.ElevatorRecallMixin",
     "create.RailwayWatchdogMixin",
@@ -99,8 +101,10 @@
     "vanilla.DedicatedServerRconMixin"
   ],
   "client": [
+    "create.SoapFanMixin",
     "create.TrainMapGraphMixin",
     "create.schedule.client.ScheduleScreenMixin",
+    "create.schedule.client.SchedulePreviewMixin",
     "create.schedule.client.ChangeThrottleInstructionMixin",
     "xaeros.XaeroFullscreenMapAccessor",
     "xaeros.XaeroFullscreenMapMixin",

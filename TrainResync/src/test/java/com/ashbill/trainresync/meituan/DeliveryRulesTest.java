@@ -92,6 +92,7 @@ public final class DeliveryRulesTest {
             for (int i = 0; i < 4; i++) pool.request(UUID.randomUUID(), "Customer", new Point(10, 60, 10));
             for (int i = 0; i < n; i++) pool.courier(viewer).completed.add(now - 1);
             pool.courier(viewer).completed.add(now - DAY); // Outside the rolling window at the exact edge.
+            check(pool.courier(viewer).orderTarget(now) == target(n), "animal quota before refill " + n);
             Preview rows = pool.preview(viewer, 0, 0, now, config, random);
             check(rows.rows().size() == Math.max(3, target(n)), "player requests remain at N=" + n);
             check(rows.rows().stream().filter(q -> q.order().owner() != null).count() == 3, "at most three players at N=" + n);
@@ -110,7 +111,10 @@ public final class DeliveryRulesTest {
         check(empty.preview(viewer, 0, 0, now, config, random).rows().isEmpty(), "old save keeps exhausted quota");
         fill(empty, owner, now + 5000);
         for (int i = 0; i < 7; i++) empty.courier(owner).recordCompletion(now);
+        check(empty.courier(viewer).orderTarget(now) == 0, "exhausted quota skips refill");
+        check(empty.courier(viewer).orderTarget(now + DAY) == 5, "refill resumes exactly at 24 hours");
         empty.courier(viewer).resetAnimalCooldown();
+        check(empty.courier(viewer).orderTarget(now) == 5, "reset immediately enables refill");
         empty = gson.fromJson(gson.toJson(empty), DeliveryBook.class);
         check(empty.preview(viewer, 0, 0, now, config, random).rows().size() == 5, "reset survives restart");
         check(empty.courier(viewer).completed.size() == 7, "reset preserves recent completion history");

@@ -42,13 +42,14 @@ public abstract class MilkTankMixin implements MilkAccess {
     @Override public int trainresync$milkAmount() {
         if (!(trainresync$tile().getBlockState().getBlock() instanceof net.mehvahdjukaar.amendments.common.block.LiquidCauldronBlock)) return -1;
         SoftFluidStack fluid = trainresync$tank().getFluid();
-        String type = trainresync$content();
+        String type = CauldronContents.type(fluid);
         if (!fluid.isEmpty() && type.isEmpty()) return -1;
         return trainresync$amount >= 0 && trainresync$type.equals(type) ? trainresync$amount : MilkAmounts.clamp(fluid.getCount() * 250);
     }
     @Override public void trainresync$setMilkAmount(int amount) {
-        if (MappedFluids.managed(trainresync$content())) trainresync$setMappedFluid(trainresync$tank().getFluid(), amount);
-        else trainresync$setContent(trainresync$content(), amount, trainresync$capacity());
+        String type = trainresync$content();
+        if (MappedFluids.managed(type)) trainresync$setMappedFluid(trainresync$tank().getFluid(), amount);
+        else trainresync$setContent(type, amount, trainresync$limit);
     }
     @Override public void trainresync$setMappedFluid(SoftFluidStack fluid, int amount) {
         trainresync$type = CauldronContents.type(fluid);
@@ -112,7 +113,7 @@ public abstract class MilkTankMixin implements MilkAccess {
     private void trainresync$contents(int index, CallbackInfoReturnable<FluidStack> cir) {
         if (trainresync$tile().isRemoved()) { cir.setReturnValue(FluidStack.EMPTY); return; }
         int stored = trainresync$milkAmount();
-        if (stored >= 0) cir.setReturnValue(index == 0 ? MappedFluids.contents(this) : FluidStack.EMPTY);
+        if (stored >= 0) cir.setReturnValue(index == 0 ? MappedFluids.contents(this, stored) : FluidStack.EMPTY);
     }
     @Inject(method = "fill", at = @At("HEAD"), cancellable = true)
     private void trainresync$fill(FluidStack input, FluidAction action, CallbackInfoReturnable<Integer> cir) {
@@ -146,7 +147,7 @@ public abstract class MilkTankMixin implements MilkAccess {
         if (stored < 0) return;
         String type = trainresync$content();
         int taken = CauldronContents.liquid(type) || MappedFluids.managed(type) ? MilkAmounts.drain(stored, requested) : 0;
-        var result = MappedFluids.contents(this);
+        var result = MappedFluids.contents(this, stored);
         cir.setReturnValue(trainresync$finishDrain(result, stored, taken, action));
     }
     @Inject(method = "drain(Lnet/minecraftforge/fluids/FluidStack;Lnet/minecraftforge/fluids/capability/IFluidHandler$FluidAction;)Lnet/minecraftforge/fluids/FluidStack;", at = @At("HEAD"), cancellable = true)
@@ -154,7 +155,7 @@ public abstract class MilkTankMixin implements MilkAccess {
         if (trainresync$tile().isRemoved()) { cir.setReturnValue(FluidStack.EMPTY); return; }
         int stored = trainresync$milkAmount();
         if (stored < 0) return;
-        var result = MappedFluids.contents(this);
+        var result = MappedFluids.contents(this, stored);
         int taken = result.isFluidEqual(requested) ? MilkAmounts.drain(stored, requested.getAmount()) : 0;
         cir.setReturnValue(trainresync$finishDrain(result, stored, taken, action));
     }

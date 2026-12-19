@@ -53,18 +53,14 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.equals(prefix + "client.BackgroundLaunchMixin"))
             return Boolean.getBoolean("niijima.background");
         if (mixinClassName.equals(prefix + "client.MaidStorageScrollMixin")) {
-            var storage = mods.getModFileById("maid_storage_manager");
-            return storage != null && storage.getMods().stream().anyMatch(mod ->
-                    mod.getModId().equals("maid_storage_manager") && mod.getVersion().toString().equals("1.15.6"));
+            return hasVersion(mods, "maid_storage_manager", "1.15.6");
         }
         if (mixinClassName.equals(prefix + "client.BinocularVoiceKeyMixin")) return hasMods(mods, "voicechat", "create_radar");
         if (mixinClassName.equals(prefix + "ria.SeatKeyMixin")) return hasMods(mods, "riautomobility");
         if (mixinClassName.equals(prefix + "ria.JadeSeatKeyMixin")) return hasMods(mods, "riautomobility", "jade", "jei");
         if (mixinClassName.startsWith(prefix + "vvvf.")) {
-            if (!hasMods(mods, "create", "create_vvvf_simulator", "vvvf_simulator_lib")) return false;
             // Older Niijima builds already include these hooks.
-            return mods.getModFileById("create_vvvf_simulator").getMods().stream()
-                    .anyMatch(mod -> mod.getModId().equals("create_vvvf_simulator") && mod.getVersion().toString().equals("1.2.1"));
+            return hasMods(mods, "create", "vvvf_simulator_lib") && hasVersion(mods, "create_vvvf_simulator", "1.2.1");
         }
         if (mixinClassName.startsWith(prefix + "search.fruitsdelight.")) return hasMods(mods, "jei", "fruitsdelight");
         if (mixinClassName.startsWith(prefix + "search.modernfix.")) return hasMods(mods, "jei", "modernfix");
@@ -85,23 +81,21 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith(prefix + "xaeros.")) return hasMods(mods, "xaeroworldmap");
         if (mixinClassName.startsWith(prefix + "railways.")) return hasMods(mods, "railways");
         if (mixinClassName.startsWith(prefix + "chloride.")) return hasMods(mods, "chloride");
+        if (mixinClassName.equals(prefix + "create.SoapFanMixin"))
+            return hasMods(mods, "create", "supplementaries", "moonlight");
+        if (mixinClassName.equals(prefix + "create.schedule.client.SchedulePreviewMixin"))
+            return hasMods(mods, "create") && hasVersion(mods, "watut", "1.20.1-1.2.3");
         if (mixinClassName.startsWith(prefix + "create.")) return hasMods(mods, "create");
         if (mixinClassName.equals(prefix + "cookery.StockpotCarrierMixin")) {
-            var cookery = mods.getModFileById("kaleidoscope_cookery");
-            return cookery != null && hasMods(mods, "farmersdelight") && cookery.getMods().stream().anyMatch(mod ->
-                    mod.getModId().equals("kaleidoscope_cookery") && mod.getVersion().toString().equals("1.7.0-forge+mc1.20.1"));
+            return hasMods(mods, "farmersdelight") && hasVersion(mods, "kaleidoscope_cookery", "1.7.0-forge+mc1.20.1");
         }
         if (mixinClassName.equals(prefix + "AutoRestartTaskMixin")) {
-            var restart = mods.getModFileById("auto_restart");
-            return restart != null && restart.getMods().stream().anyMatch(mod ->
-                    mod.getModId().equals("auto_restart") && mod.getVersion().toString().equals("2.0.2"));
+            return hasVersion(mods, "auto_restart", "2.0.2");
         }
         if (mixinClassName.startsWith(prefix + "inbox.")) return hasMods(mods, "email");
         if (mixinClassName.startsWith(prefix + "kubejs.")) return hasMods(mods, "kubejs");
         if (mixinClassName.startsWith(prefix + "oei.")) {
-            var oei = mods.getModFileById("oneenoughitem");
-            return oei != null && oei.getMods().stream().anyMatch(mod ->
-                    mod.getModId().equals("oneenoughitem") && mod.getVersion().toString().equals("1.0.5.1"));
+            return hasVersion(mods, "oneenoughitem", "1.0.5.1");
         }
         if (mixinClassName.startsWith(prefix + "pantographs.")) return hasMods(mods, "pantographsandwires");
         if (mixinClassName.startsWith(prefix + "maid.")) return hasMods(mods, "touhou_little_maid");
@@ -114,6 +108,12 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
                     && System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
         }
         return true;
+    }
+
+    private static boolean hasVersion(LoadingModList mods, String id, String version) {
+        var file = mods.getModFileById(id);
+        return file != null && file.getMods().stream().anyMatch(mod ->
+                mod.getModId().equals(id) && mod.getVersion().toString().equals(version));
     }
 
     private static boolean hasMods(LoadingModList mods, String... ids) {

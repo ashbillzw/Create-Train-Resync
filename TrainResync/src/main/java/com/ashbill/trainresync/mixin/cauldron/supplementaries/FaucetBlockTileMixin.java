@@ -43,7 +43,7 @@ public abstract class FaucetBlockTileMixin {
         if (accepted < 0) return;
         int portions = accepted / 250;
         if (portions < offer.minAmount()) { cir.setReturnValue(0); return; }
-        MilkIntegration.fillContentAt(world, pos, type, portions * 250, FluidAction.EXECUTE);
-        cir.setReturnValue(portions);
+        int filled = MilkIntegration.fillContentAt(world, pos, type, portions * 250, FluidAction.EXECUTE);
+        cir.setReturnValue(Math.max(0, filled) / 250);
     }
 }

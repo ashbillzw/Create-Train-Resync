@@ -52,7 +52,7 @@ public final class TrainAudio {
 
     private static void silence(Train train) {
         TrainStatus.removeTrain(train.id);
-        RailJointSound.sync(train, 0, 0, 100);
+        RailJointSound.sync(train, 0, 0);
     }
 
     private static Struct preset(int tone) {
@@ -96,7 +96,7 @@ public final class TrainAudio {
             silence(train);
             return;
         }
-        RailJointSound.sync(train, speed, tone, volume);
+        RailJointSound.sync(train, speed, tone);
         TrainVoice voice = voices.get(id);
         if (voice == null || voice.train != train || selected.niijima$getTone() != tone) {
             if (voice != null) TrainStatus.removeTrain(id);

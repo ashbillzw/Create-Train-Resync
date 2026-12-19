@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.launchwrapper.Launch;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import com.ashbill.trainresync.compat.vvvf.TrainVoice;
@@ -35,9 +34,7 @@ final class VvvfWeavingTest {
                 "createvvvfsim.Configs", "createvvvfsim.CommonEvents", "createvvvfsim.ServerEvents",
                 "createvvvfsim.ClientEvents", "createvvvfsim.TrainStatus", "genengine.VVVFSoundGen",
                 "genengine.SoundEngine", "mixer.RemasteredMixer", "mixer.PerfectedMixer"}) {
-            byte[] bytes = Launch.classLoader.getClassBytes(target);
-            for (var transformer : Launch.classLoader.getTransformers())
-                bytes = transformer.transform(target, target, bytes);
+            byte[] bytes = ScheduleMixinHost.transform(target);
             var node = new ClassNode();
             new ClassReader(bytes).accept(node, 0);
             if (!new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains("com/ashbill/trainresync/compat/vvvf"))

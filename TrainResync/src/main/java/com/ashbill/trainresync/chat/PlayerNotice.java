@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.fml.ModList;
 import org.slf4j.Logger;
 
@@ -29,12 +30,16 @@ public record PlayerNotice(String sender, String title, String body) {
         if (player == null) {
             if (mode == Mode.CHAT_OR_MAIL) mail(target);
         } else if (mode == Mode.TITLE) {
-            player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(body)));
-            player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+            sendTitle(player);
         } else {
             chat(player, Component.literal("【" + sender + "】" + body));
         }
+    }
+
+    public void sendTitle(ServerPlayer player) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(body)));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
     }
 
     public static void chat(Player player, Component message) {
