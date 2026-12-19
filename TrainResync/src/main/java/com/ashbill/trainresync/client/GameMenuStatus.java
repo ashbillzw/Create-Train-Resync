@@ -24,6 +24,7 @@ import org.cef.callback.CefQueryCallback;
 import org.cef.handler.CefMessageRouterHandlerAdapter;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -91,6 +92,13 @@ public final class GameMenuStatus {
                 @Override
                 public boolean onQuery(CefBrowser browser, CefFrame frame, long id, String request,
                                        boolean persistent, CefQueryCallback callback) {
+                    if ("playerName".equals(request)) {
+                        if (persistent || !isFeedbackForm(frame)) return false;
+                        JsonObject result = new JsonObject();
+                        result.addProperty("name", Minecraft.getInstance().getUser().getName());
+                        callback.success(result.toString());
+                        return true;
+                    }
                     if (!frame.isMain() || !trusted(frame.getURL(), "click".equals(request))) return false;
                     if ("click".equals(request)) {
                         Minecraft client = Minecraft.getInstance();
@@ -119,6 +127,30 @@ public final class GameMenuStatus {
                     return true;
                 }
             }));
+        }
+
+        // Only the feedback form may ask, directly in the local menu or inside its feedback event.
+        private static boolean isFeedbackForm(CefFrame frame) {
+            if (!isPage(frame, "/v3/feedback/")) return false;
+            CefFrame host = frame.getParent();
+            if (isPage(host, "/v3/events/feedback-v1.6/")) host = host.getParent();
+            if (host == null || !host.isValid() || !host.isMain()) return false;
+            String address = host.getURL();
+            if (address == null) return false;
+            try {
+                URI url = URI.create(address);
+                return "file".equals(url.getScheme()) && url.getAuthority() == null
+                        && Path.of(url).normalize().equals(FMLPaths.CONFIGDIR.get()
+                                .resolve("fancymenu/assets/niijima/base.html").toAbsolutePath().normalize());
+            } catch (IllegalArgumentException ignored) {
+                return false;
+            }
+        }
+
+        private static boolean isPage(CefFrame frame, String path) {
+            if (frame == null || !frame.isValid() || frame.isMain()) return false;
+            String address = frame.getURL();
+            return address != null && ("https://mc1.ashbill.com:25572" + path).equals(address.split("[?#]", 2)[0]);
         }
     }
 
