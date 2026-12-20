@@ -127,6 +127,7 @@
     "cauldron.LiquidCauldronParticlesMixin",
     "cauldron.TippedArrowItemMixin",
     "cauldron.jei.FruitCauldronCategoryMixin",
+    "supplementaries.SuspiciousBlockJeiMixin",
     "trainlights.LightBlockChangeMixin",
     "mcef.MCEFDownloaderMixin",
     "shaders.FlywheelShaderReloadMixin",

@@ -1,4 +1,6 @@
 {
+  "trainresync.jei.suspicious.hide": "[AshBill] 可把任意物品藏进方块里。",
+  "trainresync.jei.suspicious.brush": "放置后用刷子刷出藏品。",
   "trainresync.route.arrival": "停车后",
   "trainresync.schedule.instruction.door_mode": "车门模式",
   "trainresync.schedule.instruction.open_doors": "开门",

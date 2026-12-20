@@ -1,4 +1,6 @@
 {
+  "trainresync.jei.suspicious.hide": "[AshBill] 好きなアイテムをブロックに隠せます。",
+  "trainresync.jei.suspicious.brush": "設置してからブラシで取り出せます。",
   "trainresync.route.arrival": "停車後",
   "trainresync.schedule.instruction.door_mode": "ドア制御",
   "trainresync.schedule.instruction.open_doors": "開扉",

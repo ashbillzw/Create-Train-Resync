@@ -1,4 +1,6 @@
 {
+  "trainresync.jei.suspicious.hide": "[AshBill] You can hide any item in this block.",
+  "trainresync.jei.suspicious.brush": "Place the block and brush it to retrieve the item.",
   "trainresync.route.arrival": "At stop",
   "trainresync.schedule.instruction.door_mode": "Door Mode",
   "trainresync.schedule.instruction.open_doors": "Open Doors",
