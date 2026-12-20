@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -47,7 +48,7 @@ public abstract class CarriageMixin implements IElectricTrainCarriage {
 
     @Unique private final Set<BlockPos> trainresync$pantographs = new HashSet<BlockPos>();
 
-    @Shadow public abstract DimensionalCarriageEntity getDimensional(Level level);
+    @Shadow public abstract DimensionalCarriageEntity getDimensionalIfPresent(ResourceKey<Level> dimension);
 
     @Inject(method = "setContraption", at = @At("RETURN"))
     private void trainresync$findPantographs(Level level, CarriageContraption contraption, CallbackInfo ci, @Local DimensionalCarriageEntity dimensional) {
@@ -103,8 +104,11 @@ public abstract class CarriageMixin implements IElectricTrainCarriage {
 
     @Override
     public boolean trainresync$hasElectricity(Level level) {
-        DimensionalCarriageEntity dce = getDimensional(level);
         if (trainresync$pantographs.isEmpty()) return false;
+
+        // Creating a dimension entry here makes Create treat the next portal as a second crossing.
+        DimensionalCarriageEntity dce = getDimensionalIfPresent(level.dimension());
+        if (dce == null || dce.positionAnchor == null) return false;
 
         Quaternionf rotation = trainresync$getCarriageRotation(dce);
         WireGraph wiregraph = WireGraphManager.get(level, WiresApi.PAW_CATENARY_WIRES);
