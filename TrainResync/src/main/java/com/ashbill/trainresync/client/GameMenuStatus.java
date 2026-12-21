@@ -24,6 +24,7 @@ import org.cef.callback.CefQueryCallback;
 import org.cef.handler.CefMessageRouterHandlerAdapter;
 
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -92,6 +93,23 @@ public final class GameMenuStatus {
                 @Override
                 public boolean onQuery(CefBrowser browser, CefFrame frame, long id, String request,
                                        boolean persistent, CefQueryCallback callback) {
+                    if ("firstOpening".equals(request) || "openingPlayed".equals(request)) {
+                        if (persistent || !isPage(frame, "/v3/opening.html")) return false;
+                        CefFrame home = frame.getParent();
+                        if (!isPage(home, "/v3/") || !isMenuShell(home.getParent())) return false;
+                        Path played = FMLPaths.GAMEDIR.get().resolve(".niijima-opening-1.6");
+                        if ("firstOpening".equals(request)) {
+                            callback.success(Boolean.toString(Files.notExists(played)));
+                        } else {
+                            try {
+                                if (Files.notExists(played)) Files.createFile(played);
+                                callback.success("");
+                            } catch (java.io.IOException e) {
+                                callback.failure(1, "Unable to save opening state");
+                            }
+                        }
+                        return true;
+                    }
                     if ("playerName".equals(request)) {
                         if (persistent || !isFeedbackForm(frame)) return false;
                         JsonObject result = new JsonObject();
@@ -134,6 +152,10 @@ public final class GameMenuStatus {
             if (!isPage(frame, "/v3/feedback/")) return false;
             CefFrame host = frame.getParent();
             if (isPage(host, "/v3/events/feedback-v1.6/")) host = host.getParent();
+            return isMenuShell(host);
+        }
+
+        private static boolean isMenuShell(CefFrame host) {
             if (host == null || !host.isValid() || !host.isMain()) return false;
             String address = host.getURL();
             if (address == null) return false;
