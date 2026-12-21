@@ -1,4 +1,13 @@
 {
+  "trainresync.disc.tts": "文字转语音",
+  "trainresync.disc.text": "输入朗读文本",
+  "trainresync.disc.copy": "复制唱片",
+  "trainresync.disc.pick": "选择本地音频",
+  "trainresync.disc.upload": "上传中…",
+  "trainresync.disc.convert": "转码中…",
+  "trainresync.disc.upload_failed": "上传失败",
+  "trainresync.disc.convert_failed": "转码失败",
+  "trainresync.disc.busy": "生成中…",
   "trainresync.jei.suspicious.hide": "[AshBill] 可把任意物品藏进方块里。",
   "trainresync.jei.suspicious.brush": "放置后用刷子刷出藏品。",
   "trainresync.route.arrival": "停车后",

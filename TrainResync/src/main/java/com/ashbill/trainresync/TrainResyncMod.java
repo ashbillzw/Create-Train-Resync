@@ -28,6 +28,7 @@ public class TrainResyncMod {
                     .addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                             event.enqueueWork(com.ashbill.trainresync.schedule.DoorInstruction::register));
         if (net.minecraftforge.fml.ModList.get().isLoaded("netmusic")) {
+            com.ashbill.trainresync.disc.DiscNetwork.init();
             net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus()
                     .addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                             event.enqueueWork(com.ashbill.trainresync.schedule.PlayDiscInstruction::register));

@@ -1,4 +1,13 @@
 {
+  "trainresync.disc.tts": "読み上げ",
+  "trainresync.disc.text": "読み上げる文章を入力",
+  "trainresync.disc.copy": "レコードを複製",
+  "trainresync.disc.pick": "音声ファイルを選択",
+  "trainresync.disc.upload": "アップロード中…",
+  "trainresync.disc.convert": "変換中…",
+  "trainresync.disc.upload_failed": "アップロード失敗",
+  "trainresync.disc.convert_failed": "変換失敗",
+  "trainresync.disc.busy": "生成中…",
   "trainresync.jei.suspicious.hide": "[AshBill] 好きなアイテムをブロックに隠せます。",
   "trainresync.jei.suspicious.brush": "設置してからブラシで取り出せます。",
   "trainresync.route.arrival": "停車後",

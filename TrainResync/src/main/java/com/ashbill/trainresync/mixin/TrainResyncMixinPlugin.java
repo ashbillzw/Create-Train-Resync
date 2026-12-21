@@ -50,6 +50,7 @@ public class TrainResyncMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         LoadingModList mods = LoadingModList.get();
         String prefix = "com.ashbill.trainresync.mixin.";
+        if (mixinClassName.equals(prefix + "client.ComputerMenuScreenMixin") || mixinClassName.equals(prefix + "DiscPlaybackMixin")) return hasMods(mods, "netmusic");
         if (mixinClassName.equals(prefix + "client.BackgroundLaunchMixin"))
             return Boolean.getBoolean("niijima.background");
         if (mixinClassName.equals(prefix + "client.MaidStorageScrollMixin")) {

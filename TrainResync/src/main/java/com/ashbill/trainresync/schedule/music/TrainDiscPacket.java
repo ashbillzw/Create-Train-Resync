@@ -75,10 +75,13 @@ public record TrainDiscPacket(UUID trainId, String url, String name, int seconds
                 if (!(entity.level() instanceof ServerLevel level)) return;
                 var bounds = entity.getBoundingBox().inflate(RANGE);
                 for (var player : level.players()) {
-                    if (!bounds.contains(player.position()) || !sent.add(player)) continue;
+                    if (!bounds.contains(player.position()) || sent.contains(player)) continue;
                     var connection = player.connection.connection;
-                    if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection))
+                    if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) {
+                        if (sent.isEmpty()) com.ashbill.trainresync.disc.DiscBurner.played(url);
+                        sent.add(player);
                         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), this);
+                    }
                 }
             });
         }

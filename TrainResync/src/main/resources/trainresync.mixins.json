@@ -6,6 +6,7 @@
   "refmap": "trainresync.refmap.json",
   "plugin": "com.ashbill.trainresync.mixin.TrainResyncMixinPlugin",
   "mixins": [
+    "DiscPlaybackMixin",
     "create.TrainMapStatusAccessor",
     "AutoRestartTaskMixin",
     "cauldron.AbstractCauldronBlockMixin",
@@ -101,6 +102,7 @@
     "vanilla.DedicatedServerRconMixin"
   ],
   "client": [
+    "client.ComputerMenuScreenMixin",
     "create.SoapFanMixin",
     "create.TrainMapGraphMixin",
     "create.schedule.client.ScheduleScreenMixin",

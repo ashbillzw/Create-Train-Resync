@@ -1,4 +1,13 @@
 {
+  "trainresync.disc.tts": "Text to speech",
+  "trainresync.disc.text": "Enter text to read",
+  "trainresync.disc.copy": "Copy disc",
+  "trainresync.disc.pick": "Choose local audio",
+  "trainresync.disc.upload": "Uploading…",
+  "trainresync.disc.convert": "Converting…",
+  "trainresync.disc.upload_failed": "Upload failed",
+  "trainresync.disc.convert_failed": "Conversion failed",
+  "trainresync.disc.busy": "Generating…",
   "trainresync.jei.suspicious.hide": "[AshBill] You can hide any item in this block.",
   "trainresync.jei.suspicious.brush": "Place the block and brush it to retrieve the item.",
   "trainresync.route.arrival": "At stop",
