@@ -1,7 +1,6 @@
 """Prepare world/data/trainresync_sponsorship.dat offline. Requires NBT 1.5.1."""
 import argparse
 from collections import Counter
-import io
 from nbt import nbt
 from datetime import date, datetime, time, timedelta, timezone
 import gzip
@@ -103,16 +102,7 @@ def advancement_time(path):
                 for d in dates), default=None)
 
 
-def legacy_record(path):
-    with gzip.open(path, "rb") as source:
-        raw = source.read()
-    if b"trainresync:sponsorship" not in raw:
-        return {}
-    root = nbt.NBTFile(buffer=io.BytesIO(raw))
-    return root.get("ForgeData", {}).get("PlayerPersisted", {}).get("trainresync:sponsorship", {})
-
-
-def prepare(world, logs, output, zone):
+def prepare(world, logs, output, zone, pre16=None):
     current = world / "data" / "trainresync_sponsorship.dat"
     if current.is_file():
         root = nbt.NBTFile(str(current))
@@ -136,9 +126,19 @@ def prepare(world, logs, output, zone):
     counts = Counter()
     now = int(datetime.now().timestamp() * 1000)
     for uuid in sorted(history.keys() | stats.keys() | advancements.keys() | playerdata.keys()):
-        if uuid in players:
+        if uuid in players and not pre16:
             continue
-        legacy = legacy_record(playerdata[uuid]) if uuid in playerdata else {}
+        saved = nbt.NBTFile(str(playerdata[uuid])) if uuid in playerdata else {}
+        mode = saved.get("playerGameType")
+        # Use only a frozen pre-1.6 world. Online duration alone does not prove a game mode.
+        released = pre16 and mode is not None and mode.value == {"create-cn": 0, "train-cn": 1}[pre16]
+        if released:
+            counts["released"] += 1
+        if uuid in players:
+            if released:
+                players[uuid]["pre16Released"] = nbt.TAG_Byte(1)
+            continue
+        legacy = saved.get("ForgeData", {}).get("PlayerPersisted", {}).get("trainresync:sponsorship", {})
         entry = history.get(uuid, {})
         dates = [now]
         if "firstSeen" in entry:
@@ -163,6 +163,8 @@ def prepare(world, logs, output, zone):
         record = nbt.TAG_Compound()
         record["firstSeen"] = nbt.TAG_Long(min(dates))
         record["playedTicks"] = nbt.TAG_Long(ticks)
+        if released:
+            record["pre16Released"] = nbt.TAG_Byte(1)
         players[uuid] = record
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -174,7 +176,7 @@ def prepare(world, logs, output, zone):
     finally:
         temp.unlink(missing_ok=True)
     print(f"{world.name}: {len(players)} players; kept {kept}; vanilla {counts['vanilla']}; "
-          f"logs {counts['logs']}; no duration {counts['zero']}; {output}")
+          f"logs {counts['logs']}; no duration {counts['zero']}; pre-1.6 mode matches {counts['released']}; {output}")
 
 
 def main():
@@ -183,12 +185,16 @@ def main():
     parser.add_argument("logs", type=Path, help="complete logs directory for that same server")
     parser.add_argument("output", type=Path, help="destination trainresync_sponsorship.dat")
     parser.add_argument("--utc-offset", type=int, default=8)
+    parser.add_argument("--pre16", choices=("create-cn", "train-cn"),
+                        help="inherit survival/creative access from the final pre-1.6 snapshot only")
     args = parser.parse_args()
     if not (args.world/"level.dat").is_file():
         parser.error("world must contain level.dat")
     if args.output.name != "trainresync_sponsorship.dat":
         parser.error("output must be named trainresync_sponsorship.dat")
-    prepare(args.world, args.logs, args.output, timezone(timedelta(hours=args.utc_offset)))
+    if args.pre16 and args.output.resolve().is_relative_to(args.world.resolve()):
+        parser.error("write the migrated file outside the original world")
+    prepare(args.world, args.logs, args.output, timezone(timedelta(hours=args.utc_offset)), args.pre16)
 
 
 if __name__ == "__main__":

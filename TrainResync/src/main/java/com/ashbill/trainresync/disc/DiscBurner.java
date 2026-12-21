@@ -2,6 +2,7 @@ package com.ashbill.trainresync.disc;
 
 import com.ashbill.trainresync.disc.DiscNetwork.Reply;
 import com.ashbill.trainresync.disc.DiscNetwork.Request;
+import com.ashbill.trainresync.sponsorship.PlayerSponsorship;
 import com.github.tartaricacid.netmusic.init.InitItems;
 import com.github.tartaricacid.netmusic.inventory.ComputerMenu;
 import com.github.tartaricacid.netmusic.item.ItemMusicCD;
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
@@ -120,7 +122,7 @@ public final class DiscBurner implements ContainerListener {
             source = null;
             return;
         }
-        if (pending != null) {
+        if (pending != null || PlayerSponsorship.waiting(player)) {
             reply(req, "failed");
             return;
         }
@@ -187,7 +189,7 @@ public final class DiscBurner implements ContainerListener {
             if (pending != job) return;
             pending = null;
             if (player.containerMenu != menu || player.hasDisconnected() || !menu.stillValid(player)) return;
-            if (!unchanged()) reply(req, "failed");
+            if (player.isSpectator() || PlayerSponsorship.waiting(player) || !unchanged()) reply(req, "failed");
             else if (error != null) reply(req, req.action() == DiscNetwork.Action.SPEECH ? "speech_failed" : "upload_failed");
             else {
                 previous = track;
@@ -215,6 +217,16 @@ public final class DiscBurner implements ContainerListener {
     }
 
     @Override public void dataChanged(AbstractContainerMenu owner, int key, int value) {}
+
+    @SubscribeEvent
+    public static void checkAccess(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || sessions.isEmpty() || !(event.player instanceof ServerPlayer player)) return;
+        var session = sessions.get(player.getUUID());
+        if (session != null && session.pending != null && (player.isSpectator() || PlayerSponsorship.waiting(player))) {
+            session.cancel();
+            session.reply(session.active, "failed");
+        }
+    }
 
     private void cancel() {
         var job = pending;
