@@ -166,6 +166,8 @@ def ruleTests = [
     postageTest: 'mail.PostageTest',
     cauldronPotionMixingTest: 'compat.cauldron.PotionMixingTest',
     gameMenuConfigTest: 'config.GameMenuConfigTest',
+    sponsorshipTest: 'sponsorship.SponsorshipTest',
+    discIndexTest: 'disc.DiscIndexTest',
     worldTimeCommandsTest: 'time.WorldTimeCommandsTest',
     scheduleRuntimeTest: 'mixin.create.ScheduleRuntimeMixinTest'
 ]

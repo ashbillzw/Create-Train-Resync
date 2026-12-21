@@ -7,8 +7,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -20,7 +18,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
-import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 public final class DiscLibrary implements AutoCloseable {
     public record Track(String url, int seconds) {}
@@ -34,24 +31,13 @@ public final class DiscLibrary implements AutoCloseable {
         String ttsVoice = "shizuka";
     }
 
-    private static final class Recording {
-        String hash;
-        int seconds;
-        Set<String> sources = new HashSet<>();
-        Set<UUID> uploaders = new HashSet<>();
-        long bytes, plays, lastPlayed;
-    }
-
     private static final Gson GSON = new Gson();
     private final Config config;
     private final DiscMedia media;
     private final DiscHttp http;
-    private final Path index, tracks, staging;
-    private final String prefix;
+    private final Path tracks, staging;
+    private final DiscIndex index;
     private final Set<CompletableFuture<Track>> pending = ConcurrentHashMap.newKeySet();
-    // One writer per server. Only the worker touches these maps after startup.
-    private final HashMap<String, Recording> byHash = new HashMap<>(), bySource = new HashMap<>();
-    private boolean savePending;
     private CompletableFuture<VoiceCatalog> catalog;
     private long refreshAt;
     private final ThreadPoolExecutor worker = executor("Disc burner", 1);
@@ -85,22 +71,11 @@ public final class DiscLibrary implements AutoCloseable {
         tracks = Files.createDirectories(dir.resolve("tracks"));
         staging = Files.createDirectories(dir.resolve("staging"));
         Path privateDir = c.indexDirectory == null ? dir : Files.createDirectories(root.resolve(c.indexDirectory));
-        index = privateDir.resolve("library.json");
-        prefix = c.playbackBaseUrl + c.serverId + "/";
-        if (Files.exists(index)) {
-            Recording[] records = GSON.fromJson(Files.readString(index), Recording[].class);
-            if (records == null) throw new IOException("Empty disc index");
-            for (Recording record : records) {
-                if (record == null || record.hash == null || !record.hash.matches("[0-9a-f]{64}")
-                        || record.seconds <= 0 || record.uploaders == null || record.sources == null)
-                    throw new IOException("Invalid disc index");
-                byHash.put(record.hash, record);
-                for (String source : record.sources) bySource.put(source, record);
-            }
-        }
+        index = new DiscIndex(privateDir.resolve("library.json"), c.playbackBaseUrl + c.serverId + "/");
         media = new DiscMedia(c.ffmpeg, c.ttsPort, root.resolve(c.ttsKeyFile));
         http = new DiscHttp(c.port, c.serverId, local ? tracks : null, staging,
                 (owner, file, result) -> submit(new Source(owner, null, null, file), result));
+        index.start();
     }
 
     static ThreadPoolExecutor executor(String name, int size) {
@@ -132,8 +107,6 @@ public final class DiscLibrary implements AutoCloseable {
     }
 
     CompletableFuture<Track> synthesize(UUID owner, String voice, String text) {
-        if (text == null || text.isBlank() || text.codePointCount(0, text.length()) > 400)
-            return CompletableFuture.failedFuture(new IOException("Invalid speech request"));
         CompletableFuture<Track> result = request();
         submit(new Source(owner, voice.isEmpty() ? config.ttsVoice : voice, text, null), result);
         return result;
@@ -179,11 +152,8 @@ public final class DiscLibrary implements AutoCloseable {
         String key = source.file == null
                 ? "v1:tts:" + DiscMedia.digest(source.voice + "\n" + source.text)
                 : "v1:file:" + DiscMedia.digest(source.file);
-        Recording existing = bySource.get(key);
-        if (existing != null && Files.isRegularFile(tracks.resolve(existing.hash + ".mp3"))) {
-            if (existing.uploaders.add(source.owner) || savePending) save();
-            return track(existing);
-        }
+        Track existing = index.reuse(key, tracks, source.owner);
+        if (existing != null) return existing;
         Path input = source.file == null ? Files.createTempFile(staging, "voice-", ".wav") : source.file;
         try {
             if (source.file == null) media.synthesize(source.voice, source.text, input);
@@ -194,15 +164,7 @@ public final class DiscLibrary implements AutoCloseable {
                 if (Thread.interrupted()) throw new InterruptedException();
                 Path target = tracks.resolve(hash + ".mp3");
                 if (Files.notExists(target)) Files.move(output, target, ATOMIC_MOVE);
-                Recording record = byHash.computeIfAbsent(hash, h -> new Recording());
-                record.hash = hash;
-                record.seconds = seconds;
-                record.bytes = Files.size(target);
-                record.sources.add(key);
-                record.uploaders.add(source.owner);
-                bySource.put(key, record);
-                save();
-                return track(record);
+                return index.register(key, source.owner, hash, seconds, Files.size(target));
             } finally {
                 DiscMedia.discard(output);
             }
@@ -211,37 +173,8 @@ public final class DiscLibrary implements AutoCloseable {
         }
     }
 
-    private Track track(Recording record) {
-        return new Track(prefix + record.hash + ".mp3", record.seconds);
-    }
-
     public void played(String url) {
-        if (url == null || !url.startsWith(prefix) || !url.endsWith(".mp3")) return;
-        String hash = url.substring(prefix.length(), url.length() - 4);
-        try {
-            worker.execute(() -> {
-                Recording recording = byHash.get(hash);
-                if (recording == null) return;
-                recording.plays++;
-                recording.lastPlayed = System.currentTimeMillis();
-                try {
-                    save();
-                } catch (IOException ex) {
-                    System.getLogger("DiscLibrary").log(System.Logger.Level.WARNING, "Disc statistics save failed", ex);
-                }
-            });
-        } catch (RejectedExecutionException ignored) {
-            // A statistics update must never block playback.
-        }
-    }
-
-    private void save() throws IOException {
-        savePending = true;
-        Path next = index.resolveSibling("library.tmp");
-        Files.writeString(next, GSON.toJson(byHash.values()));
-        if (Files.exists(index)) Files.copy(index, index.resolveSibling("library.previous.json"), REPLACE_EXISTING);
-        Files.move(next, index, ATOMIC_MOVE, REPLACE_EXISTING);
-        savePending = false;
+        index.played(url);
     }
 
     @Override
@@ -249,5 +182,6 @@ public final class DiscLibrary implements AutoCloseable {
         worker.shutdown();
         pending.forEach(future -> future.cancel(true));
         http.close();
+        index.close();
     }
 }
