@@ -1,4 +1,5 @@
 {
+  "trainresync.disc.voice": "Voice",
   "trainresync.disc.tts": "Text to speech",
   "trainresync.disc.text": "Enter text to read",
   "trainresync.disc.copy": "Copy disc",

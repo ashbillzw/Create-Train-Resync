@@ -39,9 +39,9 @@ public final class DiscSourceRow {
     }
 
     public static void buttons(GuiGraphics g, int hover, boolean enabled, boolean selected) {
-        tile(g, 124, 18, hover >= 124, selected || enabled);
+        tile(g, 124, 13, 18, hover >= 124, selected || enabled);
         if (!selected) {
-            tile(g, 106, 18, hover >= 106 && hover < 124, enabled);
+            tile(g, 106, 13, 18, hover >= 106 && hover < 124, enabled);
             for (int y = 0; y < BUBBLE.length; y++) {
                 for (int x = 0; x < 12; x++) {
                     int color = switch (BUBBLE[y].charAt(x)) {
@@ -73,12 +73,12 @@ public final class DiscSourceRow {
         }
     }
 
-    private static void tile(GuiGraphics g, int x, int width, boolean hovered, boolean enabled) {
+    static void tile(GuiGraphics g, int x, int y, int width, boolean hovered, boolean enabled) {
         int v = !enabled ? 46 : hovered ? 86 : 66;
         int w = width/2;
         for (int h = 0; h < 2; h++) {
-            g.blit(WIDGETS, x, 13+h*9, 0, v+h*11, w, 9);
-            g.blit(WIDGETS, x+w, 13+h*9, 200-w, v+h*11, w, 9);
+            g.blit(WIDGETS, x, y+h*9, 0, v+h*11, w, 9);
+            g.blit(WIDGETS, x+w, y+h*9, 200-w, v+h*11, w, 9);
         }
     }
 

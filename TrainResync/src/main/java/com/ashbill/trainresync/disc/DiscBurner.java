@@ -32,6 +32,7 @@ public final class DiscBurner implements ContainerListener {
     private final ServerPlayer player;
     private final ComputerMenu menu;
     private SongInfo source;
+    private VoiceCatalog choices = VoiceCatalog.EMPTY;
     private DiscLibrary.Track previous;
     private CompletableFuture<DiscLibrary.Track> pending;
     private Request active;
@@ -59,6 +60,21 @@ public final class DiscBurner implements ContainerListener {
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (library != null && event.getEntity() instanceof ServerPlayer player && DiscNetwork.supported(player))
             new Reply(-1, 0, "ready", "", "", 0).send(player);
+    }
+
+    @SubscribeEvent
+    public static void open(PlayerContainerEvent.Open event) {
+        if (library == null || !(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getContainer() instanceof ComputerMenu menu)
+                || !DiscNetwork.supportsVoices(player.connection.connection)) return;
+        release(player);
+        var session = new DiscBurner(player, menu);
+        sessions.put(player.getUUID(), session);
+        library.voices().thenAcceptAsync(catalog -> {
+            if (sessions.get(player.getUUID()) != session || player.containerMenu != menu) return;
+            session.choices = catalog;
+            new DiscNetwork.Choices(menu.containerId, catalog).send(player);
+        }, player.server);
     }
 
     @SubscribeEvent
@@ -132,7 +148,9 @@ public final class DiscBurner implements ContainerListener {
             }
             case SPEECH -> {
                 String text = req.text().strip();
-                if (text.isEmpty() || text.codePointCount(0, text.length()) > 400) {
+                boolean picker = DiscNetwork.supportsVoices(player.connection.connection);
+                if ((picker ? !choices.contains(req.voice()) : !req.voice().isEmpty())
+                        || text.isEmpty() || text.codePointCount(0, text.length()) > 400) {
                     reply(req, "speech_failed");
                     return;
                 }
@@ -148,7 +166,7 @@ public final class DiscBurner implements ContainerListener {
                     }
                     nextSpeech.put(id, now + TimeUnit.SECONDS.toNanos(cooldown));
                 }
-                follow(req, library.synthesize(id, text));
+                follow(req, library.synthesize(id, req.voice(), text));
             }
             case FILE -> {
                 var upload = library.upload(player.getUUID());

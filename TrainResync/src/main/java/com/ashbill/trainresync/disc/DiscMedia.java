@@ -30,18 +30,29 @@ final class DiscMedia {
 
     DiscMedia(String ffmpeg, int port, Path key) {
         this.ffmpeg = ffmpeg;
-        this.api = URI.create("http://127.0.0.1:" + port + "/v1/audio/speech");
+        this.api = URI.create("http://127.0.0.1:" + port);
         this.key = key;
+    }
+
+    private HttpRequest.Builder request(String path) throws IOException {
+        return HttpRequest.newBuilder(api.resolve(path))
+                .header("Authorization", "Bearer " + Files.readString(key, UTF_8).strip());
+    }
+
+    VoiceCatalog voices() throws IOException, InterruptedException {
+        var query = request("/v1/voices").timeout(Duration.ofSeconds(5)).GET().build();
+        var response = client.send(query, HttpResponse.BodyHandlers.ofString(UTF_8));
+        if (response.statusCode() != 200) throw new IOException("Voice list HTTP " + response.statusCode());
+        return VoiceCatalog.parse(response.body());
     }
 
     void synthesize(String voice, String text, Path output) throws IOException, InterruptedException {
         JsonObject body = new JsonObject();
-        body.addProperty("model", "gpt-sovits-v2proplus");
+        body.addProperty("model", "tts-1");
         body.addProperty("voice", voice);
         body.addProperty("input", text);
         body.addProperty("response_format", "wav");
-        HttpRequest request = HttpRequest.newBuilder(api).timeout(Duration.ofSeconds(100))
-                .header("Authorization", "Bearer " + Files.readString(key, UTF_8).strip())
+        HttpRequest request = request("/v1/audio/speech").timeout(Duration.ofSeconds(100))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
         HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());

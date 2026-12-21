@@ -52,6 +52,8 @@ public final class DiscLibrary implements AutoCloseable {
     // One writer per server. Only the worker touches these maps after startup.
     private final HashMap<String, Recording> byHash = new HashMap<>(), bySource = new HashMap<>();
     private boolean savePending;
+    private CompletableFuture<VoiceCatalog> catalog;
+    private long refreshAt;
     private final ThreadPoolExecutor worker = executor("Disc burner", 1);
 
     public static DiscLibrary open(Path file) throws IOException {
@@ -112,11 +114,28 @@ public final class DiscLibrary implements AutoCloseable {
 
     public int cooldownSeconds() { return config.ttsCooldownSeconds; }
 
-    public CompletableFuture<Track> synthesize(UUID owner, String text) {
+    // Called on the game thread. Share simultaneous lookups without queueing behind transcoding.
+    CompletableFuture<VoiceCatalog> voices() {
+        long now = System.nanoTime();
+        if (catalog == null || (catalog.isDone() && now >= refreshAt)) {
+            refreshAt = now + TimeUnit.SECONDS.toNanos(30);
+            catalog = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return media.voices();
+                } catch (Exception ex) {
+                    System.getLogger("DiscLibrary").log(System.Logger.Level.WARNING, "Voice list unavailable", ex);
+                    return VoiceCatalog.EMPTY;
+                }
+            });
+        }
+        return catalog;
+    }
+
+    CompletableFuture<Track> synthesize(UUID owner, String voice, String text) {
         if (text == null || text.isBlank() || text.codePointCount(0, text.length()) > 400)
             return CompletableFuture.failedFuture(new IOException("Invalid speech request"));
         CompletableFuture<Track> result = request();
-        submit(new Source(owner, config.ttsVoice, text, null), result);
+        submit(new Source(owner, voice.isEmpty() ? config.ttsVoice : voice, text, null), result);
         return result;
     }
 

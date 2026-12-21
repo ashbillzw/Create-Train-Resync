@@ -1,5 +1,8 @@
 package com.ashbill.trainresync.mixin.client;
 
+import com.ashbill.trainresync.disc.DiscNetwork;
+import com.ashbill.trainresync.disc.VoiceCatalog;
+import com.ashbill.trainresync.disc.client.VoicePicker;
 import com.ashbill.trainresync.disc.client.DiscClient;
 import com.ashbill.trainresync.disc.client.DiscSourceRow;
 import com.github.tartaricacid.netmusic.client.gui.ComputerMenuScreen;
@@ -28,7 +31,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = ComputerMenuScreen.class, remap = false)
-public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<ComputerMenu> {
+public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<ComputerMenu> implements VoicePicker.Host {
     @Shadow private EditBox urlTextField;
     @Shadow private EditBox nameTextField;
     @Shadow private EditBox timeTextField;
@@ -36,6 +39,8 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
     @Shadow private Component tips;
 
     @Unique private Button trainresync$craft;
+    @Unique private VoicePicker trainresync$picker;
+    @Unique private boolean trainresync$ignoreRelease;
     @Unique private String[] trainresync$draft;
     @Unique private boolean trainresync$draftLock;
     @Unique private boolean trainresync$picking;
@@ -58,10 +63,29 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
                 break;
             }
         }
+        if (trainresync$picker == null && DiscClient.available()
+                && DiscNetwork.supportsVoices(minecraft.getConnection().getConnection()))
+            trainresync$voices(VoiceCatalog.EMPTY);
         if (trainresync$speech()) urlTextField.setMaxLength(400);
         urlTextField.setResponder(value -> {
             if (trainresync$speech()) trainresync$resetTime();
         });
+    }
+
+    @Override
+    public void trainresync$voices(VoiceCatalog catalog) {
+        trainresync$picker = new VoicePicker(catalog);
+    }
+
+    @Unique
+    private boolean trainresync$open() {
+        return trainresync$picker != null && trainresync$picker.open;
+    }
+
+    @Unique
+    private void trainresync$chosen(String before) {
+        trainresync$craft.playDownSound(minecraft.getSoundManager());
+        if (!before.equals(trainresync$picker.id())) trainresync$resetTime();
     }
 
     @Unique
@@ -162,6 +186,19 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
         // The rendered hover slot can lag a fast press. Only a fresh pickup may select on release.
         trainresync$startedEmpty = button == 0 && menu.getCarried().isEmpty();
         double x = mouseX - leftPos, y = mouseY - topPos;
+        trainresync$ignoreRelease = false;
+        if (trainresync$open() || (trainresync$speech() && trainresync$picker != null && VoicePicker.toggle(x, y))) {
+            trainresync$ignoreRelease = true;
+            if (trainresync$open() || (!trainresync$busy() && menu.getCarried().isEmpty())) {
+                String before = trainresync$picker.id();
+                if (trainresync$picker.click(x, y, button)) {
+                    setFocused(null);
+                    trainresync$chosen(before);
+                }
+            }
+            cir.setReturnValue(true);
+            return;
+        }
         if (!DiscClient.available() || x < 7 || x >= 142 || y < 13 || y >= 31 || button != 0) return;
         SongInfo copy = trainresync$carried();
         if (trainresync$busy()) {
@@ -182,20 +219,21 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
     private void trainresync$craftDisc(CallbackInfo ci) {
         if (trainresync$draft == null) return; // URL burns still use the original packet and validation.
         ci.cancel();
-        if (!DiscClient.available() || !trainresync$craft.active || trainresync$busy()) return;
+        if (!DiscClient.available() || !trainresync$craft.active || trainresync$busy() || trainresync$open()) return;
         trainresync$awaitTime = trainresync$source.isEmpty();
         trainresync$lastStatus = "";
         String name = nameTextField.getValue().strip();
         if (!trainresync$source.isEmpty()) DiscClient.duplicate();
         else if (trainresync$file != null) DiscClient.upload(trainresync$file, name, readOnlyButton.selected());
         else DiscClient.speech(urlTextField.getValue().strip(),
-                    name, readOnlyButton.selected());
+                    name, readOnlyButton.selected(), trainresync$picker == null ? "" : trainresync$picker.id());
     }
 
     @Unique
     private boolean trainresync$valid() {
         if (nameTextField.getValue().isBlank() || menu.getSlot(1).hasItem()) return false;
-        if (trainresync$speech() && (urlTextField.getValue().isBlank() || DiscClient.cooldown() > 0)) return false;
+        if (trainresync$speech() && (urlTextField.getValue().isBlank() || DiscClient.cooldown() > 0
+                || (trainresync$picker != null && trainresync$picker.id().isEmpty()))) return false;
         ItemStack input = menu.getSlot(0).getItem();
         if (input.isEmpty()) return false;
         SongInfo previous = ItemMusicCD.getSongInfo(input);
@@ -213,6 +251,7 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
         urlTextField.setEditable(urlTextField.active = !busy && (!selected || speech));
         nameTextField.setEditable(nameTextField.active = editable);
         readOnlyButton.active = editable;
+        timeTextField.visible = !speech || trainresync$picker == null;
         timeTextField.setEditable(timeTextField.active = !busy && !selected);
         String status = DiscClient.status();
         long now = net.minecraft.Util.getMillis();
@@ -264,13 +303,54 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
             if (hover >= 124) tooltip = Component.translatable(selected ? "gui.cancel" : "trainresync.disc.pick");
             else if (!selected && hover >= 106) tooltip = Component.translatable("trainresync.disc.tts");
         }
+        if (trainresync$speech() && trainresync$picker != null) {
+            Component voice = trainresync$picker.render(g, font, x-leftPos, y-topPos, enabled && menu.getCarried().isEmpty());
+            if (trainresync$open() || voice != null) tooltip = voice;
+        }
         if (selected) DiscSourceRow.progress(g, DiscClient.status(), net.minecraft.Util.getMillis() - trainresync$statusSince);
         g.pose().popPose();
         if (tooltip != null && (enabled || selected && hover >= 124)) g.renderTooltip(font, tooltip, x, y);
     }
 
     @Override
+    protected void renderTooltip(GuiGraphics graphics, int x, int y) {
+        if (!trainresync$open()) super.renderTooltip(graphics, x, y);
+    }
+
+    @Inject(method = {"m_7933_", "keyPressed"}, at = @At("HEAD"), cancellable = true)
+    private void trainresync$key(int key, int scan, int modifiers, CallbackInfoReturnable<Boolean> cir) {
+        if (!trainresync$open()) return;
+        String before = trainresync$picker.id();
+        if (trainresync$picker.key(key)) trainresync$chosen(before);
+        cir.setReturnValue(true);
+    }
+
+    @Override
+    public boolean charTyped(char value, int modifiers) {
+        return trainresync$open() || super.charTyped(value, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double delta) {
+        if (!trainresync$open()) return super.mouseScrolled(x, y, delta);
+        trainresync$picker.wheel(delta);
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (!trainresync$open()) return super.mouseDragged(x, y, button, dx, dy);
+        trainresync$picker.drag(y - topPos);
+        return true;
+    }
+
+    @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (trainresync$ignoreRelease || trainresync$open()) {
+            trainresync$ignoreRelease = false;
+            trainresync$picker.release();
+            return true;
+        }
         boolean handled = super.mouseReleased(x, y, button);
         if (button == 0 && trainresync$startedEmpty && DiscClient.available() && !trainresync$busy()
                 && x >= leftPos + 7 && x < leftPos + 142 && y >= topPos + 13 && y < topPos + 31) {

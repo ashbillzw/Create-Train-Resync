@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.disc.client;
 
+import com.ashbill.trainresync.disc.VoiceCatalog;
 import com.ashbill.trainresync.disc.DiscNetwork.Action;
 import com.ashbill.trainresync.disc.DiscNetwork.Reply;
 import com.ashbill.trainresync.disc.DiscNetwork.Request;
@@ -27,6 +28,7 @@ public final class DiscClient {
     private static String status = "";
     private static ComputerMenu owner;
     private static Object selected, previous;
+    private record Speech(String text, String voice) {}
     private static Path file;
     private static CompletableFuture<?> transfer;
 
@@ -39,8 +41,14 @@ public final class DiscClient {
     }
     public static String status() { return status; }
 
-    public static void speech(String text, String title, boolean readOnly) {
-        selected = text;
+    public static void voices(int menu, VoiceCatalog catalog) {
+        var mc = Minecraft.getInstance();
+        if (available() && mc.player != null && mc.player.containerMenu.containerId == menu
+                && mc.screen instanceof VoicePicker.Host host) host.trainresync$voices(catalog);
+    }
+
+    public static void speech(String text, String title, boolean readOnly, String voice) {
+        selected = new Speech(text, voice);
         send(selected.equals(previous) ? Action.REPEAT : Action.SPEECH, text, title, readOnly);
     }
 
@@ -78,7 +86,8 @@ public final class DiscClient {
         owner = menu;
         status = action == Action.FILE ? "upload" : "busy";
         if (action == Action.SPEECH || action == Action.FILE) previous = null;
-        new Request(menu.containerId, ++sequence, action, text, title, readOnly).send();
+        new Request(menu.containerId, ++sequence, action, text, title, readOnly,
+                action == Action.SPEECH ? ((Speech) selected).voice() : "").send();
     }
 
     public static void receive(Reply msg) {
