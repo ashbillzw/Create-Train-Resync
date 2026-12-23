@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -21,6 +22,8 @@ import net.minecraft.world.level.storage.LevelResource;
 /** One play clock per UUID for all dimensions of a world. */
 final class SponsorshipTime extends SavedData {
     private static final String NAME = "trainresync_sponsorship";
+    private static final String WELCOME = "welcomeMail";
+    private static final byte NEW = 0, RETURNING = 1, NEW_SENT = 2, RETURNING_SENT = 3;
     private final CompoundTag players;
 
     private SponsorshipTime(CompoundTag players) {
@@ -52,6 +55,7 @@ final class SponsorshipTime extends SavedData {
         var data = root.getCompound("data");
         if (!data.contains("players", Tag.TAG_COMPOUND)) throw new IOException("Missing player table");
         var players = data.getCompound("players");
+        var clock = new SponsorshipTime(players);
         for (String key : players.getAllKeys()) {
             var record = players.getCompound(key);
             if (!UUID.fromString(key).toString().equals(key)
@@ -64,8 +68,35 @@ final class SponsorshipTime extends SavedData {
                         || (record.getByte(flag) != 0 && record.getByte(flag) != 1)))
                     throw new IOException("Invalid player release flag: " + flag);
             }
+            if (record.contains(WELCOME) && (!record.contains(WELCOME, Tag.TAG_BYTE)
+                    || record.getByte(WELCOME) < NEW || record.getByte(WELCOME) > RETURNING_SENT))
+                throw new IOException("Invalid welcome mail state");
+            if (record.contains("pre16Profile") || record.contains("welcomePending") || record.contains("welcomeSent")) {
+                // Upgrade ep clocks, including failed first sponsorship deliveries.
+                boolean returning = record.getBoolean("pre16Profile");
+                if (record.getBoolean("welcomeSent"))
+                    record.putByte(WELCOME, returning ? RETURNING_SENT : NEW_SENT);
+                else if (!record.contains(WELCOME))
+                    record.putByte(WELCOME, returning ? RETURNING : NEW);
+                if (!returning && record.getBoolean("welcomePending")) record.putBoolean("sponsoredOnce", true);
+                record.remove("pre16Profile");
+                record.remove("welcomePending");
+                record.remove("welcomeSent");
+                clock.setDirty();
+            }
         }
-        return new SponsorshipTime(players);
+        return clock;
+    }
+
+    void tryWelcome(CompoundTag record, Predicate<Boolean> deliver) {
+        byte state = record.getByte(WELCOME);
+        if (state != NEW && state != RETURNING) return;
+        if (state == NEW && !record.getBoolean("sponsoredOnce")
+                && PlayerRank.local(record, false, Instant.now()) == PlayerRank.NEWCOMER) return;
+        if (deliver.test(state == RETURNING)) {
+            record.putByte(WELCOME, state == RETURNING ? RETURNING_SENT : NEW_SENT);
+            setDirty();
+        }
     }
 
     void install(MinecraftServer server) {
@@ -97,6 +128,7 @@ final class SponsorshipTime extends SavedData {
             record = new CompoundTag();
             record.putLong("firstSeen", System.currentTimeMillis());
             record.putLong("playedTicks", 0L);
+            record.putByte(WELCOME, NEW);
             players.put(uuid, record);
             setDirty();
         }

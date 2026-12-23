@@ -64,8 +64,69 @@ public final class SponsorshipTest {
         }
     }
 
+    private static void welcomeMail() throws IOException {
+        Path dir = Files.createTempDirectory("welcome");
+        Path file = dir.resolve("clock.dat");
+        try {
+            var clock = SponsorshipTime.readChecked(file, true);
+            String id = UUID.randomUUID().toString();
+            var player = clock.onLogin(id);
+            java.util.function.Predicate<Boolean> noMail = returning -> {
+                throw new AssertionError("Unexpected delivery");
+            };
+            clock.tryWelcome(player, noMail);
+            player.putBoolean("adminReleased", true);
+            clock.tryWelcome(player, returning -> !returning);
+            check(player.getByte("welcomeMail") == 2, "Admin release sends starter");
+            clock.tryWelcome(player, noMail);
+            for (String flag : new String[]{"sponsoredOnce", "pre16Released", "playedTicks", "welcomeMail"}) {
+                var candidate = clock.onLogin(UUID.randomUUID().toString());
+                if (flag.equals("playedTicks")) candidate.putLong(flag, INDEPENDENT);
+                else candidate.putByte(flag, (byte) 1);
+                boolean veteranLetter = flag.equals("welcomeMail");
+                clock.tryWelcome(candidate, returning -> false);
+                check(candidate.getByte("welcomeMail") == (veteranLetter ? 1 : 0), "Keep pending");
+                clock.tryWelcome(candidate, returning -> returning == veteranLetter);
+                check(candidate.getByte("welcomeMail") == (veteranLetter ? 3 : 2), "Retry " + flag);
+                candidate.putBoolean("sponsoredOnce", true);
+                clock.tryWelcome(candidate, noMail);
+            }
+            var root = new CompoundTag();
+            root.put("data", clock.save(new CompoundTag()));
+            player.remove("welcomeMail");
+            for (boolean returning : new boolean[]{false, true}) {
+                for (boolean sent : new boolean[]{false, true}) {
+                    player.remove("adminReleased");
+                    player.putBoolean("pre16Profile", returning);
+                    player.putBoolean("welcomePending", !sent);
+                    player.putBoolean("welcomeSent", sent);
+                    NbtIo.writeCompressed(root, file.toFile());
+                    var loaded = SponsorshipTime.readChecked(file, false);
+                    var record = loaded.find(id);
+                    check(loaded.isDirty() && !record.contains("welcomeSent") && !record.contains("welcomePending")
+                            && !record.contains("pre16Profile"), "Upgrade ep");
+                    if (sent) loaded.tryWelcome(record, noMail);
+                    else loaded.tryWelcome(record, kind -> kind == returning);
+                    check(record.getByte("welcomeMail") == (returning ? 3 : 2), "Legacy receipt");
+                    root.put("data", loaded.save(new CompoundTag()));
+                    NbtIo.writeCompressed(root, file.toFile());
+                    var restart = SponsorshipTime.readChecked(file, false);
+                    restart.tryWelcome(restart.find(id), noMail);
+                    root.put("data", clock.save(new CompoundTag()));
+                }
+            }
+            player.putByte("welcomeMail", (byte) 4);
+            NbtIo.writeCompressed(root, file.toFile());
+            rejectClock(file, Files.readAllBytes(file));
+        } finally {
+            Files.deleteIfExists(file);
+            Files.delete(dir);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         clockStorage();
+        welcomeMail();
         var first = ZonedDateTime.of(2026, 1, 31, 8, 0, 0, 0, ZoneId.systemDefault());
         var month = first.plusMonths(1).toInstant();
         var now = month.plusMillis(1);

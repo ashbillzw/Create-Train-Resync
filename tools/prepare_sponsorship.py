@@ -62,6 +62,7 @@ def scan(path, records, zone):
                 uuid = pending.pop(name, None)
                 if uuid:
                     entry = records.setdefault(uuid, {"firstSeen": instant, "intervals": []})
+                    entry["name"] = name
                     entry["firstSeen"] = min(entry["firstSeen"], instant)
                     online[name] = uuid, instant
             elif (not logger or "ServerGamePacketListener" in logger or "MinecraftServer" in logger) and (
@@ -102,7 +103,44 @@ def advancement_time(path):
                 for d in dates), default=None)
 
 
-def prepare(world, logs, output, zone, pre16=None):
+def classify_welcome(uid, record, mode, vanilla, spectator, entry, ambiguous):
+    """Classify letters without changing play clocks or granting access."""
+    if "welcomeMail" in record or any(k in record and record[k].value for k in ("welcomeSent", "welcomePending")):
+        return  # Keep current states and let the server upgrade ep receipts.
+    ticks = record["playedTicks"].value
+    if any(k in record and record[k].value for k in ("pre16Released", "adminReleased")):
+        record["welcomeMail"] = nbt.TAG_Byte(1)
+    elif mode == 3 and vanilla > 0 and spectator == vanilla and ticks == 0:
+        record["welcomeMail"] = nbt.TAG_Byte(0)
+    else:
+        ambiguous[uid] = dict(name=entry.get("name"), mode=mode, playedTicks=ticks,
+                              vanillaTicks=vanilla, spectatorTicks=spectator,
+                              onlineTicks=active_ticks(entry.get("intervals", [])))
+
+
+def review_welcome(players, ambiguous, output, review):
+    if review:
+        choices = json.loads(review.read_text(encoding="utf-8-sig"))
+        if choices.keys() != ambiguous.keys():
+            raise ValueError("Review UUIDs do not match this snapshot")
+        for uid, evidence in ambiguous.items():
+            choice = choices[uid].pop("letter", None)
+            if choice not in ("new", "returning") or choices[uid] != evidence:
+                raise ValueError(f"Missing decision or changed evidence for {uid}")
+            players[uid]["welcomeMail"] = nbt.TAG_Byte(int(choice == "returning"))
+    elif ambiguous:
+        report = output.with_name("welcome-review.json")
+        report.parent.mkdir(parents=True, exist_ok=True)
+        with report.open("x", encoding="utf-8") as stream:
+            json.dump({uid: dict(details, letter=None) for uid, details in ambiguous.items()},
+                      stream, ensure_ascii=False, indent=2)
+        raise ValueError(f"{len(ambiguous)} players require review in {report}. "
+                         "Set letter to new or returning, then rerun with --welcome-review. No clock written.")
+
+
+def prepare(world, logs, output, zone, pre16=None, review=None):
+    if review and pre16 != "create-cn":
+        raise ValueError("--welcome-review requires --pre16 create-cn")
     current = world / "data" / "trainresync_sponsorship.dat"
     if current.is_file():
         root = nbt.NBTFile(str(current))
@@ -125,52 +163,54 @@ def prepare(world, logs, output, zone, pre16=None):
     playerdata = player_files(world, "playerdata", ".dat")
     counts = Counter()
     now = int(datetime.now().timestamp() * 1000)
-    for uuid in sorted(history.keys() | stats.keys() | advancements.keys() | playerdata.keys()):
+    ambiguous = {}
+    ids = history.keys() | stats.keys() | advancements.keys() | playerdata.keys()
+    if pre16 == "create-cn":
+        ids.update(players.keys())
+    for uuid in sorted(ids):
         if uuid in players and not pre16:
             continue
         saved = nbt.NBTFile(str(playerdata[uuid])) if uuid in playerdata else {}
-        mode = saved.get("playerGameType")
+        mode = saved["playerGameType"].value if "playerGameType" in saved else None
         # Use only a frozen pre-1.6 world. Online duration alone does not prove a game mode.
-        released = pre16 and mode is not None and mode.value == {"create-cn": 0, "train-cn": 1}[pre16]
+        released = pre16 and mode == {"create-cn": 0, "train-cn": 1}[pre16]
         if released:
             counts["released"] += 1
-        if uuid in players:
-            if released:
-                players[uuid]["pre16Released"] = nbt.TAG_Byte(1)
-            continue
         legacy = saved.get("ForgeData", {}).get("PlayerPersisted", {}).get("trainresync:sponsorship", {})
         entry = history.get(uuid, {})
-        dates = [now]
-        if "firstSeen" in entry:
-            dates.append(entry["firstSeen"])
-        if "firstSeen" in legacy and legacy["firstSeen"].value > 0:
-            dates.append(legacy["firstSeen"].value)
-        if uuid in advancements:
-            earned = advancement_time(advancements[uuid])
-            if earned is not None:
-                dates.append(earned)
-        ticks = 0
-        if uuid in stats:
-            vanilla = json.loads(stats[uuid].read_bytes()).get("stats", {})
-            ticks = vanilla.get("minecraft:custom", {}).get("minecraft:play_time", 0)
-        if ticks > 0:
-            counts["vanilla"] += 1
-        else:
-            ticks = active_ticks(entry.get("intervals", []))
-            counts["logs" if ticks else "zero"] += 1
-        if "spectatorTicks" in legacy:
-            ticks = max(0, ticks - legacy["spectatorTicks"].value)
-        record = nbt.TAG_Compound()
-        record["firstSeen"] = nbt.TAG_Long(min(dates))
-        record["playedTicks"] = nbt.TAG_Long(ticks)
+        spectator = legacy["spectatorTicks"].value if "spectatorTicks" in legacy else 0
+        vanilla = 0
+        if uuid in stats and (uuid not in players or pre16 == "create-cn"):
+            custom = json.loads(stats[uuid].read_bytes()).get("stats", {}).get("minecraft:custom", {})
+            vanilla = custom.get("minecraft:play_time", 0)
+        if uuid not in players:
+            dates = [now]
+            if "firstSeen" in entry:
+                dates.append(entry["firstSeen"])
+            if "firstSeen" in legacy and legacy["firstSeen"].value > 0:
+                dates.append(legacy["firstSeen"].value)
+            if uuid in advancements:
+                earned = advancement_time(advancements[uuid])
+                if earned is not None:
+                    dates.append(earned)
+            ticks = vanilla
+            if ticks > 0:
+                counts["vanilla"] += 1
+            else:
+                ticks = active_ticks(entry.get("intervals", []))
+                counts["logs" if ticks else "zero"] += 1
+            record = nbt.TAG_Compound()
+            record["firstSeen"] = nbt.TAG_Long(min(dates))
+            record["playedTicks"] = nbt.TAG_Long(max(0, ticks - spectator))
+            players[uuid] = record
+        record = players[uuid]
         if released:
             record["pre16Released"] = nbt.TAG_Byte(1)
-        players[uuid] = record
+        if pre16 == "create-cn":
+            classify_welcome(uuid, record, mode, vanilla, spectator, entry, ambiguous)
 
     if pre16 == "create-cn":
-        # A pre-release profile counts even if that player still needs a sponsor.
-        for uuid in playerdata:
-            players[uuid]["pre16Profile"] = nbt.TAG_Byte(1)
+        review_welcome(players, ambiguous, output, review)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as dest:
@@ -192,6 +232,7 @@ def main():
     parser.add_argument("--utc-offset", type=int, default=8)
     parser.add_argument("--pre16", choices=("create-cn", "train-cn"),
                         help="inherit survival/creative access from the final pre-1.6 snapshot only")
+    parser.add_argument("--welcome-review", type=Path, help="completed welcome-review.json for create-cn")
     args = parser.parse_args()
     if not (args.world/"level.dat").is_file():
         parser.error("world must contain level.dat")
@@ -199,7 +240,11 @@ def main():
         parser.error("output must be named trainresync_sponsorship.dat")
     if args.pre16 and args.output.resolve().is_relative_to(args.world.resolve()):
         parser.error("write the migrated file outside the original world")
-    prepare(args.world, args.logs, args.output, timezone(timedelta(hours=args.utc_offset)), args.pre16)
+    try:
+        prepare(args.world, args.logs, args.output, timezone(timedelta(hours=args.utc_offset)),
+                args.pre16, args.welcome_review)
+    except (ValueError, FileExistsError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

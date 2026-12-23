@@ -83,7 +83,7 @@ public final class PlayerSponsorship {
             var clock = SponsorshipTime.get(server);
             for (var player : server.getPlayerList().getPlayers()) {
                 var record = clock.find(player.getStringUUID());
-                if (record != null && record.getBoolean("welcomePending")) state.welcome(player, clock, record);
+                if (record != null) state.tryDeliverWelcomeMail(player, clock, record);
             }
         }
     }
@@ -144,19 +144,13 @@ public final class PlayerSponsorship {
             return;
         }
         state.reconcile(player, record);
-        if (record.getBoolean("pre16Profile") || record.getBoolean("welcomePending"))
-            state.welcome(player, clock, record);
+        state.tryDeliverWelcomeMail(player, clock, record);
     }
 
-    private void welcome(ServerPlayer player, SponsorshipTime clock, CompoundTag record) {
-        if (secondary || file == null || record.getBoolean("welcomeSent")) return;
-        record.putBoolean("welcomePending", true);
-        clock.setDirty();
-        if (net.minecraftforge.fml.ModList.get().isLoaded("email")
-                && WelcomeMail.deliver(player, record.getBoolean("pre16Profile"))) {
-            record.remove("welcomePending");
-            record.putBoolean("welcomeSent", true);
-        }
+    private void tryDeliverWelcomeMail(ServerPlayer player, SponsorshipTime clock, CompoundTag record) {
+        if (secondary || file == null) return;
+        clock.tryWelcome(record, returning -> net.minecraftforge.fml.ModList.get().isLoaded("email")
+                && WelcomeMail.deliver(player, returning));
     }
 
     private void reconcile(ServerPlayer player, CompoundTag record) {
@@ -212,7 +206,10 @@ public final class PlayerSponsorship {
         record.putLong("playedTicks", ticks);
         clock.setDirty();
         if (state != null && !state.secondary) {
-            if (ticks == PlayerRank.INDEPENDENT) state.newcomers.remove(id);
+            if (ticks == PlayerRank.INDEPENDENT) {
+                state.newcomers.remove(id);
+                state.tryDeliverWelcomeMail(player, clock, record);
+            }
             if (ticks == PlayerRank.INDEPENDENT || ticks == PlayerRank.HOUR + 1) state.sync(player.server);
         }
     }
@@ -238,7 +235,10 @@ public final class PlayerSponsorship {
                 clock.setDirty();
                 data(player).remove("previousMode");
                 if (state.secondary) data(player).putBoolean("creativeGranted", true);
-                else state.sync(player.server);
+                else {
+                    state.tryDeliverWelcomeMail(player, clock, record);
+                    state.sync(player.server);
+                }
             }
             return changed;
         } finally {
@@ -283,13 +283,15 @@ public final class PlayerSponsorship {
             newcomers.put(target.getUUID(), previous);
             return 0;
         }
+        // Preserve eligibility for failed deliveries even if the sponsor has since left.
+        var record = clock.find(target.getStringUUID());
+        record.putBoolean("sponsoredOnce", true);
+        clock.setDirty();
         if (secondary) {
-            clock.find(target.getStringUUID()).putBoolean("sponsoredOnce", true);
-            clock.setDirty();
             newcomers.remove(target.getUUID());
             data(target).putBoolean("creativeGranted", true);
         } else {
-            welcome(target, clock, clock.find(target.getStringUUID()));
+            tryDeliverWelcomeMail(target, clock, record);
         }
         data(target).remove("previousMode");
         PlayerNotice.reply(source, () -> Component.literal("已担保 ").append(target.getName()), false);
