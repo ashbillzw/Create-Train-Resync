@@ -7,6 +7,7 @@ import dev.ithundxr.createnumismatics.content.coins.CoinItem;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -43,7 +44,21 @@ public final class Payment {
         return cash;
     }
 
-    public boolean charge() {
+    /** Charge once per batch. Returns -1 for insufficient funds, otherwise the number delivered. */
+    public <T> int transact(Iterable<T> targets, Predicate<T> deliver) {
+        if (!charge()) return -1;
+        int delivered = 0;
+        try {
+            for (T target : targets) {
+                if (deliver.test(target)) delivered++;
+            }
+            return delivered;
+        } finally {
+            finish(delivered > 0);
+        }
+    }
+
+    private boolean charge() {
         if (source == Source.ACCOUNT) return account.deduct(fee);
         if (source != Source.CASH) return false;
         int[] take = CoinPlan.plan(fee, VALUES, counts);
@@ -65,7 +80,7 @@ public final class Payment {
         return true;
     }
 
-    public void finish(boolean delivered) {
+    private void finish(boolean delivered) {
         if (!delivered) {
             if (source == Source.ACCOUNT) account.deposit(fee);
             else reserved.forEach(player.getInventory()::setItem);

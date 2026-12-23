@@ -165,6 +165,7 @@ def ruleTests = [
     cauldronAccountingTest: 'compat.cauldron.MilkAmountsTest',
     meituanRulesTest: 'meituan.DeliveryRulesTest',
     postageTest: 'mail.PostageTest',
+    giftBoxTest: 'shop.GiftBoxTest',
     cauldronPotionMixingTest: 'compat.cauldron.PotionMixingTest',
     gameMenuConfigTest: 'config.GameMenuConfigTest',
     sponsorshipTest: 'sponsorship.SponsorshipTest',

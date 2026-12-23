@@ -89,22 +89,15 @@ final class PlayerMail {
             return new Reply(request.id(), Result.QUOTE, ticket, payment.source, total, 0, 0);
         }
 
-        if (!payment.charge()) return error(request, Result.FUNDS);
-        int sent = 0;
-        try {
-            for (UUID target : offer.targets()) {
-                if (deliver(player, target, letter)) sent++;
-            }
-        } finally {
-            if (sent > 0) {
-                Usage next = usage.used(letter, today);
-                tag.putLong("day", next.day());
-                tag.putInt("count", next.count());
-                tag.putLong("week", next.week());
-                data.put("TrainResyncPostage", tag);
-                player.getPersistentData().put(Player.PERSISTED_NBT_TAG, data);
-            }
-            payment.finish(sent > 0);
+        int sent = payment.transact(offer.targets(), target -> deliver(player, target, letter));
+        if (sent < 0) return error(request, Result.FUNDS);
+        if (sent > 0) {
+            Usage next = usage.used(letter, today);
+            tag.putLong("day", next.day());
+            tag.putInt("count", next.count());
+            tag.putLong("week", next.week());
+            data.put("TrainResyncPostage", tag);
+            player.getPersistentData().put(Player.PERSISTED_NBT_TAG, data);
         }
         Result result = sent == 0 ? Result.FAILED : sent == total ? Result.SENT : Result.PARTIAL;
         return new Reply(request.id(), result, request.id(), payment.source, total, sent, sent > 0 ? letter.fee() : 0);

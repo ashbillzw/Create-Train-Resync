@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.sponsorship;
 
+import com.ashbill.trainresync.ItemPayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.resources.ResourceLocation;
@@ -43,7 +44,7 @@ public final class ServerGuide {
                 var api = PatchouliAPI.get();
                 if (player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL && !PlayerSponsorship.waiting(player)) {
                     var guide = api.getBookStack(BOOK);
-                    if (!player.getInventory().contains(guide) && player.addItem(guide)) return 1;
+                    if (!player.getInventory().contains(guide) && ItemPayout.drop(player, guide)) return 1;
                 }
                 api.openBookGUI(player, BOOK);
                 return 1;

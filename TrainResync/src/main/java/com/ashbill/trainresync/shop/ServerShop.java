@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.shop;
 
+import com.ashbill.trainresync.ItemPayout;
 import com.ashbill.trainresync.currency.Payment;
 import com.ashbill.trainresync.shop.GiftBox.Kind;
 import com.ashbill.trainresync.sponsorship.PlayerSponsorship;
@@ -60,22 +61,13 @@ public final class ServerShop {
 
     private static int buy(ServerPlayer player, Kind kind) {
         if (player.isSpectator() || PlayerSponsorship.waiting(player)) return 0;
-        var inventory = player.getInventory();
-        var box = new ItemStack(BOXES.get(kind).get());
-        if (inventory.getFreeSlot() < 0 && inventory.getSlotWithRemainingSpace(box) < 0) return 0;
         var payment = new Payment(player, kind.price);
-        if (!payment.charge()) {
+        var box = new ItemStack(BOXES.get(kind).get());
+        int delivered = payment.transact(List.of(box), stack -> ItemPayout.drop(player, stack));
+        if (delivered < 0) {
             player.displayClientMessage(Component.literal("余额不足"), true);
-            return 0;
         }
-        boolean delivered = false;
-        try {
-            delivered = inventory.add(box);
-        } finally {
-            payment.finish(delivered);
-        }
-        if (!delivered) return 0;
-        player.containerMenu.broadcastChanges();
+        if (delivered <= 0) return 0;
         player.displayClientMessage(Component.literal(payment.source.receipt(kind.price)), true);
         player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5f, 1);
         return 1;

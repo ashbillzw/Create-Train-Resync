@@ -1,11 +1,11 @@
 package com.ashbill.trainresync.currency;
 
+import com.ashbill.trainresync.ItemPayout;
 import com.mojang.logging.LogUtils;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
 /** Physical currency rewards and change always spawn at the player's feet. */
@@ -37,10 +37,8 @@ public final class CashPayout {
 
     public static void drop(ServerPlayer player, List<ItemStack> money) {
         for (ItemStack stack : money) {
-            var level = player.serverLevel();
-            var entity = new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack);
-            entity.setDefaultPickUpDelay();
-            if (!level.addFreshEntity(entity)) LogUtils.getLogger().error("Cash drop rejected for {}: {}", player.getUUID(), stack);
+            if (!ItemPayout.drop(player, stack))
+                LogUtils.getLogger().error("Cash drop rejected for {}: {}", player.getUUID(), stack);
         }
     }
 }

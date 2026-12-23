@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.shop;
 
+import com.ashbill.trainresync.ItemPayout;
 import com.ashbill.trainresync.sponsorship.PlayerSponsorship;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -34,6 +35,18 @@ final class GiftBox extends Item {
         }
     }
 
+    static final class TenDrawGuarantee {
+        private int position;
+        private boolean allR;
+
+        int apply(int tier) {
+            if (position == 0) allR = true;
+            if (tier != 0) allR = false;
+            position = (position + 1) % 10;
+            return position == 0 && allR ? 1 : tier;
+        }
+    }
+
     private final Kind kind;
 
     GiftBox(Kind kind) {
@@ -46,13 +59,17 @@ final class GiftBox extends Item {
         var boxes = player.getItemInHand(hand);
         if (player instanceof ServerPlayer server) {
             if (player.isSpectator() || PlayerSponsorship.waiting(server)) return InteractionResultHolder.fail(boxes);
-            // Reserve a slot before rolling so inventory contents cannot filter drops.
-            if (boxes.getCount() > 1 && player.getInventory().getFreeSlot() < 0)
-                return InteractionResultHolder.fail(boxes);
-            var envelope = ServerShop.envelope(kind.tier(level.random.nextInt(100)));
-            if (boxes.getCount() == 1) return InteractionResultHolder.consume(envelope);
-            player.getInventory().add(envelope);
-            boxes.shrink(1);
+            int count = boxes.getCount();
+            var guarantee = new TenDrawGuarantee();
+            for (int i = 0; i < count; i++) {
+                int tier = kind.tier(level.random.nextInt(100));
+                var envelope = ServerShop.envelope(guarantee.apply(tier));
+                if (!ItemPayout.drop(server, envelope)) {
+                    if (i == 0) return InteractionResultHolder.fail(boxes);
+                    break;
+                }
+                boxes.shrink(1);
+            }
         }
         return InteractionResultHolder.sidedSuccess(boxes, level.isClientSide);
     }
