@@ -1,6 +1,7 @@
 package com.ashbill.trainresync.sponsorship;
 
 import com.ashbill.trainresync.chat.PlayerNotice;
+import com.ashbill.trainresync.mail.WelcomeMail;
 import com.ashbill.trainresync.config.TrainResyncConfig;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
@@ -76,8 +77,15 @@ public final class PlayerSponsorship {
         if (event.phase != TickEvent.Phase.END) return;
         MinecraftServer server = event.getServer();
         var state = servers.get(server);
-        if (state != null && server.getTickCount() % (state.secondary ? 100 : 1200) == 0)
-            state.sync(server);
+        if (state == null || server.getTickCount() % (state.secondary ? 100 : 1200) != 0) return;
+        state.sync(server);
+        if (!state.secondary && state.file != null) {
+            var clock = SponsorshipTime.get(server);
+            for (var player : server.getPlayerList().getPlayers()) {
+                var record = clock.find(player.getStringUUID());
+                if (record != null && record.getBoolean("welcomePending")) state.welcome(player, clock, record);
+            }
+        }
     }
 
     private void sync(MinecraftServer server) {
@@ -136,6 +144,19 @@ public final class PlayerSponsorship {
             return;
         }
         state.reconcile(player, record);
+        if (record.getBoolean("pre16Profile") || record.getBoolean("welcomePending"))
+            state.welcome(player, clock, record);
+    }
+
+    private void welcome(ServerPlayer player, SponsorshipTime clock, CompoundTag record) {
+        if (secondary || file == null || record.getBoolean("welcomeSent")) return;
+        record.putBoolean("welcomePending", true);
+        clock.setDirty();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("email")
+                && WelcomeMail.deliver(player, record.getBoolean("pre16Profile"))) {
+            record.remove("welcomePending");
+            record.putBoolean("welcomeSent", true);
+        }
     }
 
     private void reconcile(ServerPlayer player, CompoundTag record) {
@@ -267,6 +288,8 @@ public final class PlayerSponsorship {
             clock.setDirty();
             newcomers.remove(target.getUUID());
             data(target).putBoolean("creativeGranted", true);
+        } else {
+            welcome(target, clock, clock.find(target.getStringUUID()));
         }
         data(target).remove("previousMode");
         PlayerNotice.reply(source, () -> Component.literal("已担保 ").append(target.getName()), false);

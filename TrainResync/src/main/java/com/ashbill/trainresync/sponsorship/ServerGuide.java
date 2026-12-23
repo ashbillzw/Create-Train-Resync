@@ -20,7 +20,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import vazkii.patchouli.api.PatchouliAPI;
 
 public final class ServerGuide {
-    private static final ResourceLocation BOOK = new ResourceLocation("trainresync", "server_guide");
+    public static final ResourceLocation BOOK = new ResourceLocation("trainresync", "server_guide");
     private static final ResourceLocation JOIN = new ResourceLocation("trainresync", "joining");
     private static final String SEEN = "trainresync:guide_seen";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(BOOK, () -> "1",

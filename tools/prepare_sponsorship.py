@@ -167,6 +167,11 @@ def prepare(world, logs, output, zone, pre16=None):
             record["pre16Released"] = nbt.TAG_Byte(1)
         players[uuid] = record
 
+    if pre16 == "create-cn":
+        # A pre-release profile counts even if that player still needs a sponsor.
+        for uuid in playerdata:
+            players[uuid]["pre16Profile"] = nbt.TAG_Byte(1)
+
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as dest:
         temp = Path(dest.name)

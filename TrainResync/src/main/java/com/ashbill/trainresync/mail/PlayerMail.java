@@ -123,19 +123,26 @@ final class PlayerMail {
         return ids;
     }
 
-    // EmailAPI.sendEmail discards addEmail's save result. Paid mail must observe it.
     private static boolean deliver(ServerPlayer player, UUID target, Letter letter) {
         String sender = player.getGameProfile().getName();
+        Email mail = new Email(new Text(letter.title()), new Text(sender)).setCreateTimeToNow();
+        for (String line : letter.body().split("\n")) mail.addMessage(line);
+        return save(player, target, mail, EmailSenderGroup.PLAYER);
+    }
+
+    // EmailAPI.sendEmail discards the save result needed for postage and welcome receipts.
+    static boolean save(ServerPlayer player, UUID target, Email mail, EmailSenderGroup group) {
+        String sender = mail.getSender().getText();
         String address = target.toString();
         boolean saved = false;
         try {
             Inbox inbox = Inbox.get(target);
-            if (inbox.isInSenderBlacklist(sender)) return false;
-            Email mail = new Email(new Text(letter.title()), new Text(sender)).setCreateTimeToNow();
-            for (String line : letter.body().split("\n")) mail.addMessage(line);
-            var group = EmailSenderGroup.PLAYER;
+            boolean personal = group == EmailSenderGroup.PLAYER;
+            if (personal && inbox.isInSenderBlacklist(sender)) return false;
+            if (!personal && WelcomeMail.alreadyDelivered(inbox, mail)) return true;
             if (MinecraftForge.EVENT_BUS.post(new EmailSendEvent(Phase.START, group, address, mail))) return false;
-            if (mail.hasAttachments()) return false;
+            if (personal && mail.hasAttachments()) return false;
+            if (!personal && mail.getItems().isEmpty()) return false;
             long id = inbox.getEmailHistoryCount() + 1;
             if (inbox.hasEmail(id)) return false;
             try {
@@ -154,7 +161,7 @@ final class PlayerMail {
                 EmailMain.NETWORK.sendMessageToPlayer(new MsgInboxToClient.SendEmail(id, mail), receiver);
             }
         } catch (RuntimeException e) {
-            LOG.error("Player mail delivery to {} failed (saved={})", target, saved, e);
+            LOG.error("Mail delivery to {} failed (saved={})", target, saved, e);
         }
         return saved;
     }

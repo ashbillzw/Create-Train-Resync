@@ -58,7 +58,8 @@ final class SponsorshipTime extends SavedData {
                     || !record.contains("firstSeen", Tag.TAG_LONG) || record.getLong("firstSeen") <= 0
                     || !record.contains("playedTicks", Tag.TAG_LONG) || record.getLong("playedTicks") < 0)
                 throw new IOException("Invalid player clock record");
-            for (String flag : new String[]{"adminReleased", "sponsoredOnce", "pre16Released"}) {
+            for (String flag : new String[]{"adminReleased", "sponsoredOnce", "pre16Released",
+                    "pre16Profile", "welcomePending", "welcomeSent"}) {
                 if (record.contains(flag) && (!record.contains(flag, Tag.TAG_BYTE)
                         || (record.getByte(flag) != 0 && record.getByte(flag) != 1)))
                     throw new IOException("Invalid player release flag: " + flag);
