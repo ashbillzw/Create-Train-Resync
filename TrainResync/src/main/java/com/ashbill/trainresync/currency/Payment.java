@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.currency;
 
+import com.ashbill.trainresync.ItemPayout;
 import dev.ithundxr.createnumismatics.Numismatics;
 import dev.ithundxr.createnumismatics.content.backend.BankAccount;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
@@ -8,6 +9,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Predicate;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -49,6 +51,11 @@ public final class Payment {
         if (!charge()) return -1;
         int delivered = 0;
         try {
+            // A cash payment that needs physical change must still be reversible.
+            if (change > 0 && !ItemPayout.canDrop(player)) {
+                player.displayClientMessage(Component.translatable("trainresync.payout.spectator"), true);
+                return 0;
+            }
             for (T target : targets) {
                 if (deliver.test(target)) delivered++;
             }

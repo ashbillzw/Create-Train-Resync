@@ -464,6 +464,10 @@ public final class MeituanService {
         long qualityReward = active.qualityReward(plan.premium(), config);
         long total = Math.addExact(active.reward(), qualityReward);
         List<ItemStack> money = CashPayout.stacks(total);
+        if (!money.isEmpty() && !ItemPayout.canDrop(player)) {
+            PlayerNotice.chat(player, Component.translatable("trainresync.payout.spectator"));
+            return;
+        }
         for (int i = 0; i < removal.length; i++) inventory.get(i).shrink(removal[i]);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();

@@ -23,13 +23,20 @@ import org.cef.browser.CefMessageRouter;
 import org.cef.callback.CefQueryCallback;
 import org.cef.handler.CefMessageRouterHandlerAdapter;
 
+import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** Client-side status pings leased by the visible game-entry panel. */
 @Mod.EventBusSubscriber(modid = "trainresync", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -81,6 +88,11 @@ public final class GameMenuStatus {
 
     // Keep optional MCEF linkage out of setup when the mod is absent.
     private static final class Bridge {
+        private static final String SAVE_HISTORY = "openingHistory:";
+        private static final int MAX_TRACKS = 64;
+        private static final int MAX_BYTES = 8192;
+        private static final Pattern TRACK = Pattern.compile("bg-video-[0-9]{2,6}-[a-z]{1,96}\\.mp4");
+
         private static void install() {
             if (MCEF.isInitialized()) register();
             else MCEF.scheduleForInit(ok -> { if (ok) register(); });
@@ -93,20 +105,29 @@ public final class GameMenuStatus {
                 @Override
                 public boolean onQuery(CefBrowser browser, CefFrame frame, long id, String request,
                                        boolean persistent, CefQueryCallback callback) {
-                    if ("firstOpening".equals(request) || "openingPlayed".equals(request)) {
+                    if ("firstOpening".equals(request) || "openingPlayed".equals(request)
+                            || "openingHistory".equals(request) || (request != null && request.startsWith(SAVE_HISTORY))) {
                         if (persistent || !isPage(frame, "/v3/opening.html")) return false;
                         CefFrame home = frame.getParent();
                         if (!isPage(home, "/v3/") || !isMenuShell(home.getParent())) return false;
+                        // The original empty marker alone controls first play, including for older pages.
                         Path played = FMLPaths.GAMEDIR.get().resolve(".niijima-opening-1.6");
-                        if ("firstOpening".equals(request)) {
-                            callback.success(Boolean.toString(Files.notExists(played)));
-                        } else {
-                            try {
+                        Path history = played.resolveSibling(".niijima-opening-1.6.history");
+                        try {
+                            if ("firstOpening".equals(request)) {
+                                callback.success(Boolean.toString(Files.notExists(played)));
+                            } else if ("openingPlayed".equals(request)) {
                                 if (Files.notExists(played)) Files.createFile(played);
                                 callback.success("");
-                            } catch (java.io.IOException e) {
-                                callback.failure(1, "Unable to save opening state");
+                            } else if ("openingHistory".equals(request)) {
+                                callback.success(readHistory(history));
+                            } else {
+                                if (request.length() > SAVE_HISTORY.length() + MAX_BYTES) throw new IOException();
+                                saveHistory(history, request.substring(SAVE_HISTORY.length()));
+                                callback.success("ok");
                             }
+                        } catch (IOException | SecurityException | UnsupportedOperationException e) {
+                            callback.failure(1, "Unable to access opening state");
                         }
                         return true;
                     }
@@ -145,6 +166,40 @@ public final class GameMenuStatus {
                     return true;
                 }
             }));
+        }
+
+        // Only return album names to the page, even if the local file has been replaced.
+        private static boolean validHistory(String data) {
+            String[] tracks = data.split("\n", MAX_TRACKS + 1);
+            if (tracks.length > MAX_TRACKS) return false;
+            var seen = new HashSet<String>();
+            for (String track : tracks)
+                if (!TRACK.matcher(track).matches() || !seen.add(track)) return false;
+            return true;
+        }
+
+        private static String readHistory(Path file) throws IOException {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return "";
+            try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                byte[] bytes = input.readNBytes(MAX_BYTES + 1);
+                if (bytes.length > MAX_BYTES) return "";
+                String data = new String(bytes, StandardCharsets.US_ASCII);
+                return validHistory(data) ? data : "";
+            }
+        }
+
+        private static void saveHistory(Path file, String data) throws IOException {
+            if (!validHistory(data) || (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))) throw new IOException();
+            // A quick quit can precede Chromium's storage flush. Acknowledge only after replacement.
+            Path temp = Files.createTempFile(file.getParent(), ".niijima-opening-", ".tmp");
+            try {
+                Files.writeString(temp, data, StandardCharsets.US_ASCII, StandardOpenOption.WRITE,
+                        StandardOpenOption.SYNC, LinkOption.NOFOLLOW_LINKS);
+                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
         }
 
         // Only the feedback form may ask, directly in the local menu or inside its feedback event.
