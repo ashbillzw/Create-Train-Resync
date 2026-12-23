@@ -1,0 +1,8 @@
+{
+  "name": "新島鉃道 · 服务器教程",
+  "landing_text": "欢迎加入！$(br2)$(l:joining)加入服务器$(/l)",
+  "use_resource_pack": true,
+  "show_progress": false,
+  "show_toasts": false,
+  "text_overflow_mode": "resize"
+}

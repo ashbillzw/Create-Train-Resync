@@ -21,6 +21,8 @@ public class TrainResyncMod {
     }
 
     public TrainResyncMod() {
+        if (net.minecraftforge.fml.ModList.get().isLoaded("patchouli"))
+            com.ashbill.trainresync.sponsorship.ServerGuide.init();
         com.ashbill.trainresync.meituan.DeliveryMarkers.init();
         com.ashbill.trainresync.compat.trainmap.TrainMapSync.init();
         if (net.minecraftforge.fml.ModList.get().isLoaded("create"))

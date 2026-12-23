@@ -64,6 +64,7 @@ dependencies {
     implementation fg.deobf("local:ctl-forge:${ctl_version}")
     implementation fg.deobf("local:touhoulittlemaid:${touhoulittlemaid_version}")
     // Published Forge artifacts, no patched classes on the classpath.
+    compileOnly "local:Patchouli:1.20.1-85-FORGE"
     compileOnly "local:Steam_Rails:1.6.7+forge-mc1.20.1"
     compileOnly "local:watut-forge:1.20.1-1.2.3"
     compileOnly fg.deobf("local:netmusic:1.5.2-forge+mc1.20.1")
