@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.mail;
 
+import static com.ashbill.trainresync.currency.CoinPlan.Source;
 import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -153,7 +154,7 @@ public final class LetterScreen extends Screen {
             screen.closeAt = Util.getMillis() + 1000;
         }
         mc.getToasts().addToast(new SystemToast(SystemToast.SystemToastIds.PERIODIC_NOTIFICATION,
-                Component.literal(message), null));
+                Component.literal(message), reply.paid() > 0 ? Component.literal(reply.source().receipt(reply.paid())) : null));
     }
 
     private void confirm(Reply reply) {

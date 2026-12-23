@@ -1,5 +1,7 @@
 package com.ashbill.trainresync.mail;
 
+import com.ashbill.trainresync.currency.Payment;
+import static com.ashbill.trainresync.currency.CoinPlan.Source;
 import cat.jiu.core.util.element.Text;
 import cat.jiu.email.EmailMain;
 import cat.jiu.email.element.Email;
@@ -63,7 +65,7 @@ final class PlayerMail {
     }
 
     private static Reply error(Request request, Result result) {
-        return new Reply(request.id(), result, request.id(), Source.INSUFFICIENT, 0, 0);
+        return new Reply(request.id(), result, request.id(), Source.INSUFFICIENT, 0, 0, 0);
     }
 
     private static Reply evaluate(ServerPlayer player, Request request, Offer confirmed) {
@@ -76,7 +78,7 @@ final class PlayerMail {
         Result limit = usage.check(letter, today);
         if (limit != Result.QUOTE) return error(request, limit);
 
-        var payment = new MailPayment(player, letter.fee());
+        var payment = new Payment(player, letter.fee());
         if (payment.source == Source.INSUFFICIENT) return error(request, Result.FUNDS);
         var offer = new Offer(letter, recipients(player, letter.to()), payment.source);
         int total = offer.targets().size();
@@ -84,7 +86,7 @@ final class PlayerMail {
         if (!offer.equals(confirmed)) {
             UUID ticket = UUID.randomUUID();
             pending.put(player, new Pending(ticket, request.id(), offer));
-            return new Reply(request.id(), Result.QUOTE, ticket, payment.source, total, 0);
+            return new Reply(request.id(), Result.QUOTE, ticket, payment.source, total, 0, 0);
         }
 
         if (!payment.charge()) return error(request, Result.FUNDS);
@@ -105,7 +107,7 @@ final class PlayerMail {
             payment.finish(sent > 0);
         }
         Result result = sent == 0 ? Result.FAILED : sent == total ? Result.SENT : Result.PARTIAL;
-        return new Reply(request.id(), result, request.id(), payment.source, total, sent);
+        return new Reply(request.id(), result, request.id(), payment.source, total, sent, sent > 0 ? letter.fee() : 0);
     }
 
     private static Set<UUID> recipients(ServerPlayer player, String to) {

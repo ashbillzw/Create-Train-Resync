@@ -1,6 +1,5 @@
-package com.ashbill.trainresync.mail;
+package com.ashbill.trainresync.currency;
 
-import com.ashbill.trainresync.currency.CashPayout;
 import dev.ithundxr.createnumismatics.Numismatics;
 import dev.ithundxr.createnumismatics.content.backend.BankAccount;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
@@ -11,9 +10,9 @@ import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
-import static com.ashbill.trainresync.mail.Postage.Source;
+import static com.ashbill.trainresync.currency.CoinPlan.Source;
 
-final class MailPayment {
+public final class Payment {
     private static final int[] VALUES = Arrays.stream(Coin.values()).mapToInt(c -> c.value).toArray();
     private final ServerPlayer player;
     private final BankAccount account;
@@ -21,13 +20,13 @@ final class MailPayment {
     private int[] counts;
     private Map<Integer, ItemStack> reserved;
     private int change;
-    final Source source;
+    public final Source source;
 
-    MailPayment(ServerPlayer player, int fee) {
+    public Payment(ServerPlayer player, int fee) {
         this.player = player;
         this.fee = fee;
         account = Numismatics.BANK.getAccount(player.getUUID());
-        source = Postage.source(fee, account == null ? 0 : account.getBalance(), this::countCash);
+        source = CoinPlan.source(fee, account == null ? 0 : account.getBalance(), this::countCash);
     }
 
     private long countCash() {
@@ -44,10 +43,10 @@ final class MailPayment {
         return cash;
     }
 
-    boolean charge() {
+    public boolean charge() {
         if (source == Source.ACCOUNT) return account.deduct(fee);
         if (source != Source.CASH) return false;
-        int[] take = Postage.plan(fee, VALUES, counts);
+        int[] take = CoinPlan.plan(fee, VALUES, counts);
         var inventory = player.getInventory();
         reserved = new HashMap<>();
         change = -fee;
@@ -66,7 +65,7 @@ final class MailPayment {
         return true;
     }
 
-    void finish(boolean delivered) {
+    public void finish(boolean delivered) {
         if (!delivered) {
             if (source == Source.ACCOUNT) account.deposit(fee);
             else reserved.forEach(player.getInventory()::setItem);

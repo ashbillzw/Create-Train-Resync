@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.mail;
 
+import static com.ashbill.trainresync.currency.CoinPlan.Source;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -26,14 +27,15 @@ public final class MailChannel {
         }
     }
 
-    record Reply(UUID request, Result result, UUID ticket, Source source, int total, int sent) {
+    record Reply(UUID request, Result result, UUID ticket, Source source, int total, int sent, int paid) {
         void write(FriendlyByteBuf buf) {
             buf.writeUUID(request).writeEnum(result).writeUUID(ticket).writeEnum(source).writeVarInt(total).writeVarInt(sent);
+            if (paid > 0) buf.writeVarInt(paid);
         }
 
         static Reply read(FriendlyByteBuf buf) {
             return new Reply(buf.readUUID(), buf.readEnum(Result.class), buf.readUUID(), buf.readEnum(Source.class),
-                    buf.readVarInt(), buf.readVarInt());
+                    buf.readVarInt(), buf.readVarInt(), buf.isReadable() ? buf.readVarInt() : 0);
         }
 
         void send(ServerPlayer player) {

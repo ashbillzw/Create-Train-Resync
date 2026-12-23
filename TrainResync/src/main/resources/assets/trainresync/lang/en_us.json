@@ -1,4 +1,11 @@
 {
+  "item.trainresync.gift_box_normal": "新岛礼盒",
+  "item.trainresync.gift_box_sr": "新岛礼盒【SR以上确定】",
+  "item.trainresync.gift_box_ssr": "新岛礼盒【SSR以上确定】",
+  "item.trainresync.envelope_r": "R 信封",
+  "item.trainresync.envelope_sr": "SR 信封",
+  "item.trainresync.envelope_ssr": "SSR 信封",
+  "item.trainresync.envelope_ur": "UR 信封",
   "trainresync.disc.voice": "Voice",
   "trainresync.disc.tts": "Text to speech",
   "trainresync.disc.text": "Enter text to read",

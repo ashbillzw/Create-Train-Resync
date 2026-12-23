@@ -1,14 +1,13 @@
 package com.ashbill.trainresync.mail;
 
+import static com.ashbill.trainresync.currency.CoinPlan.Source;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.LongSupplier;
 
 final class Postage {
-    enum Source { ACCOUNT, CASH, INSUFFICIENT }
     enum Result { QUOTE, SENT, PARTIAL, FAILED, EMPTY, DAILY, WEEKLY, FUNDS }
 
     record Letter(String to, String title, String body) {
@@ -45,30 +44,5 @@ final class Postage {
 
     record Offer(Letter letter, Set<UUID> targets, Source source) {
         Offer { targets = Set.copyOf(targets); }
-    }
-
-    // Denominations divide one another. Use exact change first, otherwise break one larger coin.
-    static int[] plan(int fee, int[] values, int[] available) {
-        int[] take = new int[values.length];
-        for (int i = values.length - 1; i >= 0; i--) {
-            take[i] = Math.min(available[i], fee / values[i]);
-            fee -= take[i] * values[i];
-        }
-        if (fee > 0) {
-            for (int i = 0; i < values.length; i++) {
-                if (take[i] < available[i] && values[i] >= fee) {
-                    java.util.Arrays.fill(take, 0, i, 0);
-                    take[i]++;
-                    return take;
-                }
-            }
-            throw new IllegalArgumentException("Insufficient cash");
-        }
-        return take;
-    }
-
-    static Source source(int fee, int balance, LongSupplier cash) {
-        if (balance >= fee) return Source.ACCOUNT;
-        return cash.getAsLong() >= fee ? Source.CASH : Source.INSUFFICIENT;
     }
 }

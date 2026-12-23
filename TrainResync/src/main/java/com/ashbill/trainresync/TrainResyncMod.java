@@ -35,6 +35,7 @@ public class TrainResyncMod {
         }
         if (net.minecraftforge.fml.ModList.get().isLoaded("numismatics")) {
             com.ashbill.trainresync.currency.CurrencyBalance.init();
+            com.ashbill.trainresync.shop.ServerShop.init();
             if (net.minecraftforge.fml.ModList.get().isLoaded("email"))
                 com.ashbill.trainresync.mail.MailChannel.init();
             DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> com.ashbill.trainresync.currency.CurrencyHud::init);

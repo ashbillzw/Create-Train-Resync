@@ -1,5 +1,6 @@
 package com.ashbill.trainresync.mail;
 
+import static com.ashbill.trainresync.currency.CoinPlan.*;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
