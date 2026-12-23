@@ -272,6 +272,11 @@ public final class DeliveryRulesTest {
             Files.writeString(path, "{\"meituan\":{\"enabled\":true,\"foods\":{\"test:pie\":{\"价格\":16,\"数量乘数\":4,\"加成\":{\"新品\":1.2}}}}}");
             MeituanConfig loaded = MeituanConfig.load(path);
             check(loaded.foods.size() == 1 && loaded.foods.get("test:pie").quantityMultiplier == 4, "custom JSON replaces food whitelist");
+            check(!loaded.broadcastDelivery, "legacy configs do not announce deliveries");
+            Files.writeString(path, "{\"meituan\":{\"broadcastDelivery\":true}}");
+            check(MeituanConfig.load(path).broadcastDelivery, "delivery broadcast opt-in");
+            Files.writeString(path, "{\"meituan\":{\"broadcastDelivery\":false,\"eventActive\":true}}");
+            check(!MeituanConfig.load(path).broadcastDelivery, "double rewards do not enable announcements");
             Files.writeString(path, "{\"meituan\":{\"farProbability\":2}}");
             boolean rejected = false;
             try { MeituanConfig.load(path); } catch (java.io.IOException expected) { rejected = true; }

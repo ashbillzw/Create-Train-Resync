@@ -1,13 +1,14 @@
 package com.ashbill.trainresync.currency;
 
 import java.util.function.LongSupplier;
+import net.minecraft.network.chat.Component;
 
 public final class CoinPlan {
     public enum Source {
         ACCOUNT, CASH, INSUFFICIENT;
 
-        public String receipt(int amount) {
-            return (this == ACCOUNT ? "存款支付 " : "现金支付 ") + amount + " 元";
+        public Component receipt(int amount) {
+            return Component.translatable(this == ACCOUNT ? "trainresync.payment.account" : "trainresync.payment.cash", amount);
         }
     }
 

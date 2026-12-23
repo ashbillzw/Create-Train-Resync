@@ -141,7 +141,7 @@ public final class LetterScreen extends Screen {
             case DAILY -> "今日发信次数已用完";
             case WEEKLY -> "本周全服邮件已发送";
             case EMPTY -> "没有可投递的玩家";
-            case FUNDS -> "余额不足";
+            case FUNDS -> Component.translatable("trainresync.payment.insufficient").getString();
             default -> "发送失败";
         };
         if (screen != null) {
@@ -154,7 +154,7 @@ public final class LetterScreen extends Screen {
             screen.closeAt = Util.getMillis() + 1000;
         }
         mc.getToasts().addToast(new SystemToast(SystemToast.SystemToastIds.PERIODIC_NOTIFICATION,
-                Component.literal(message), reply.paid() > 0 ? Component.literal(reply.source().receipt(reply.paid())) : null));
+                Component.literal(message), reply.paid() > 0 ? reply.source().receipt(reply.paid()) : null));
     }
 
     private void confirm(Reply reply) {

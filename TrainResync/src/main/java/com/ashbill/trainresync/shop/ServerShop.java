@@ -65,10 +65,10 @@ public final class ServerShop {
         var box = new ItemStack(BOXES.get(kind).get());
         int delivered = payment.transact(List.of(box), stack -> ItemPayout.drop(player, stack));
         if (delivered < 0) {
-            player.displayClientMessage(Component.literal("余额不足"), true);
+            player.displayClientMessage(Component.translatable("trainresync.payment.insufficient"), true);
         }
         if (delivered <= 0) return 0;
-        player.displayClientMessage(Component.literal(payment.source.receipt(kind.price)), true);
+        player.displayClientMessage(payment.source.receipt(kind.price), true);
         player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5f, 1);
         return 1;
     }
@@ -79,7 +79,7 @@ public final class ServerShop {
         @Override
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             if (!level.isClientSide)
-                player.displayClientMessage(Component.literal("礼盒奖励池正在绝赞开发中，请期待1.6.1"), true);
+                player.displayClientMessage(Component.translatable("trainresync.shop.rewards_pending"), true);
             return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
         }
     }

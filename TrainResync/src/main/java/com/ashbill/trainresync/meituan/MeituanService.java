@@ -21,6 +21,7 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import com.ashbill.trainresync.ItemPayout;
 import com.ashbill.trainresync.currency.CashPayout;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -461,7 +462,8 @@ public final class MeituanService {
             if (active.order().owner() != null) foods.add(stack.copyWithCount(removal[i]));
         }
         long qualityReward = active.qualityReward(plan.premium(), config);
-        List<ItemStack> money = CashPayout.stacks(Math.addExact(active.reward(), qualityReward));
+        long total = Math.addExact(active.reward(), qualityReward);
+        List<ItemStack> money = CashPayout.stacks(total);
         for (int i = 0; i < removal.length; i++) inventory.get(i).shrink(removal[i]);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
@@ -469,14 +471,30 @@ public final class MeituanService {
         courier.active = null;
         courier.recordCompletion(System.currentTimeMillis());
         data.setDirty();
-        if (active.order().owner() != null) {
+        UUID owner = active.order().owner();
+        String name = player.getGameProfile().getName();
+        if (owner != null) {
             deliverFood(point, foods);
-            String name = player.getGameProfile().getName();
             new PlayerNotice("美团", "外卖已送达", "您的外卖已由" + name + "送达！（外卖员：" + name + "，位置：" + xyz(point) + "）")
-                    .send(server, active.order().owner(), true);
+                    .send(server, owner, true);
         } else level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true,
                 point.x() + 0.5, point.y() + 1, point.z() + 0.5, 25, 0.5, 0.5, 0.5, 0.05);
-        CashPayout.drop(player, money);
+        boolean paid = ItemPayout.drop(player, money);
+        LOGGER.info("Meituan delivered order={} courier={} uuid={} type={} reward={} quality={} total={} paid={}",
+                active.order().id(), name, player.getUUID(), owner == null ? "animal" : "player",
+                active.reward(), qualityReward, total, paid);
+        if (config.broadcastDelivery) {
+            Component notice = paid ? Component.translatable("trainresync.meituan.delivered_paid", name, total)
+                    : Component.translatable("trainresync.meituan.delivered", name);
+            for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+                UUID id = viewer.getUUID();
+                if (!id.equals(player.getUUID()) && !id.equals(owner)) PlayerNotice.chat(viewer, notice);
+            }
+        }
+        if (!paid) {
+            PlayerNotice.chat(player, Component.translatable("trainresync.meituan.completed"));
+            return;
+        }
         message(player, "成功送达！报酬" + active.reward() + "元已发放。");
         if (plan.premium().signum() > 0) message(player, "森罗菜品「品质」额外奖励！" + qualityReward + "元。");
         else if (qualityDish) message(player, "提升森罗菜品的「品质」有机会获得额外奖励哦！");

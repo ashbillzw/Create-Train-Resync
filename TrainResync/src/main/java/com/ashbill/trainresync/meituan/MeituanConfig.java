@@ -25,6 +25,7 @@ public final class MeituanConfig {
     public double farProbability = 0.25;
     public BigDecimal basePriceMultiplier = new BigDecimal("1.5");
     public boolean eventActive;
+    public boolean broadcastDelivery;
     public static final BigDecimal EVENT_MULTIPLIER = BigDecimal.valueOf(2);
     public BigDecimal deliveryBaseRate = BigDecimal.ZERO;
     public BigDecimal playerMultiplier = new BigDecimal("1.5");

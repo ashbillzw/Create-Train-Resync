@@ -1,7 +1,6 @@
 package com.ashbill.trainresync.currency;
 
 import com.ashbill.trainresync.ItemPayout;
-import com.mojang.logging.LogUtils;
 import dev.ithundxr.createnumismatics.content.backend.Coin;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,13 +31,6 @@ public final class CashPayout {
     }
 
     public static void drop(ServerPlayer player, long amount) {
-        drop(player, stacks(amount));
-    }
-
-    public static void drop(ServerPlayer player, List<ItemStack> money) {
-        for (ItemStack stack : money) {
-            if (!ItemPayout.drop(player, stack))
-                LogUtils.getLogger().error("Cash drop rejected for {}: {}", player.getUUID(), stack);
-        }
+        ItemPayout.drop(player, stacks(amount));
     }
 }
