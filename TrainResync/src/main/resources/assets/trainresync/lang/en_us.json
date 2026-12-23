@@ -3,6 +3,7 @@
   "trainresync.meituan.delivered": "[Meituan] %s just completed a delivery!",
   "trainresync.meituan.completed": "[Meituan] Delivery complete!",
   "trainresync.payout.failed": "Failed to deliver items! Please contact an administrator.",
+  "trainresync.payout.spectator": "Switch to Survival or Creative mode to collect items.",
   "item.trainresync.gift_box_normal": "Niijima Gift Box",
   "item.trainresync.gift_box_sr": "Niijima Gift Box (Guaranteed SR or Higher)",
   "item.trainresync.gift_box_ssr": "Niijima Gift Box (Guaranteed SSR or Higher)",

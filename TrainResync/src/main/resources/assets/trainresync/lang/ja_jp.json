@@ -3,6 +3,7 @@
   "trainresync.meituan.delivered": "【美団】%s が出前を届けました！",
   "trainresync.meituan.completed": "【美団】配達が完了しました！",
   "trainresync.payout.failed": "アイテムの配布に失敗しました！管理者にご連絡ください。",
+  "trainresync.payout.spectator": "サバイバルまたはクリエイティブに切り替えると受け取れます。",
   "item.trainresync.gift_box_normal": "新島ギフトボックス",
   "item.trainresync.gift_box_sr": "新島ギフトボックス【SR以上確定】",
   "item.trainresync.gift_box_ssr": "新島ギフトボックス【SSR以上確定】",
