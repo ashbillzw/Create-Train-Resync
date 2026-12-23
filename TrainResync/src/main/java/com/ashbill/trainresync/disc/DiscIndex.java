@@ -28,6 +28,7 @@ final class DiscIndex implements AutoCloseable {
 
     private static final Gson GSON = new Gson();
     private final Path index;
+    private final Path tracks;
     private final String prefix;
     private final ConcurrentHashMap<String, Recording> byHash = new ConcurrentHashMap<>();
     private final HashMap<String, Recording> bySource = new HashMap<>();
@@ -44,8 +45,9 @@ final class DiscIndex implements AutoCloseable {
 
     private final HashMap<Recording, Plays> pending = new HashMap<>();
 
-    DiscIndex(Path index, String prefix) throws IOException {
+    DiscIndex(Path index, Path tracks, String prefix) throws IOException {
         this.index = index;
+        this.tracks = tracks;
         this.prefix = prefix;
         if (Files.exists(index)) {
             Recording[] records = GSON.fromJson(Files.readString(index), Recording[].class);
@@ -55,7 +57,18 @@ final class DiscIndex implements AutoCloseable {
                         || record.seconds <= 0 || record.uploaders == null || record.sources == null)
                     throw new IOException("Invalid disc index");
                 byHash.put(record.hash, record);
-                for (String source : record.sources) bySource.put(source, record);
+                // Older indexes can point at both a missing track and its replacement.
+                for (var it = record.sources.iterator(); it.hasNext();) {
+                    String key = it.next();
+                    Recording prior = bySource.putIfAbsent(key, record);
+                    if (prior == null) continue;
+                    if (available(prior) || !available(record)) it.remove();
+                    else {
+                        prior.sources.remove(key);
+                        bySource.put(key, record);
+                    }
+                    savePending = true;
+                }
             }
         }
     }
@@ -64,10 +77,14 @@ final class DiscIndex implements AutoCloseable {
         timer.scheduleAtFixedRate(this::flush, 1, 1, TimeUnit.MINUTES);
     }
 
-    synchronized Track reuse(String key, Path tracks, UUID owner) throws IOException {
+    private boolean available(Recording record) {
+        return Files.isRegularFile(tracks.resolve(record.hash + ".mp3"));
+    }
+
+    synchronized Track reuse(String key, UUID owner) throws IOException {
         if (timer.isShutdown()) throw new IOException("Disc library closed");
         Recording existing = bySource.get(key);
-        if (existing == null || !Files.isRegularFile(tracks.resolve(existing.hash + ".mp3"))) return null;
+        if (existing == null || !available(existing)) return null;
         if (existing.uploaders.add(owner) || savePending) save();
         return track(existing);
     }
@@ -80,7 +97,8 @@ final class DiscIndex implements AutoCloseable {
         record.bytes = bytes;
         record.sources.add(key);
         record.uploaders.add(owner);
-        bySource.put(key, record);
+        Recording prior = bySource.put(key, record);
+        if (prior != null && prior != record) prior.sources.remove(key);
         save();
         return track(record);
     }

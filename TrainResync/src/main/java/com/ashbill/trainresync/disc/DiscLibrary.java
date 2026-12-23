@@ -71,7 +71,7 @@ public final class DiscLibrary implements AutoCloseable {
         tracks = Files.createDirectories(dir.resolve("tracks"));
         staging = Files.createDirectories(dir.resolve("staging"));
         Path privateDir = c.indexDirectory == null ? dir : Files.createDirectories(root.resolve(c.indexDirectory));
-        index = new DiscIndex(privateDir.resolve("library.json"), c.playbackBaseUrl + c.serverId + "/");
+        index = new DiscIndex(privateDir.resolve("library.json"), tracks, c.playbackBaseUrl + c.serverId + "/");
         media = new DiscMedia(c.ffmpeg, c.ttsPort, root.resolve(c.ttsKeyFile));
         http = new DiscHttp(c.port, c.serverId, local ? tracks : null, staging,
                 (owner, file, result) -> submit(new Source(owner, null, null, file), result));
@@ -152,7 +152,7 @@ public final class DiscLibrary implements AutoCloseable {
         String key = source.file == null
                 ? "v1:tts:" + DiscMedia.digest(source.voice + "\n" + source.text)
                 : "v1:file:" + DiscMedia.digest(source.file);
-        Track existing = index.reuse(key, tracks, source.owner);
+        Track existing = index.reuse(key, source.owner);
         if (existing != null) return existing;
         Path input = source.file == null ? Files.createTempFile(staging, "voice-", ".wav") : source.file;
         try {
