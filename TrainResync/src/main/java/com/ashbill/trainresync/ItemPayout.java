@@ -7,16 +7,24 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public final class ItemPayout {
     private ItemPayout() {}
+
+    // Callers that must consume inputs first can check this before committing.
+    // The actual drop always enforces the same rule, even for a single stack.
+    public static boolean canDrop(Player player) {
+        return !player.isSpectator();
+    }
 
     public static boolean drop(ServerPlayer player, ItemStack stack) {
         return drop(player, List.of(stack));
     }
 
     public static boolean drop(ServerPlayer player, List<ItemStack> stacks) {
+        if (!canDrop(player)) return false;
         var level = player.serverLevel();
         boolean complete = true;
         for (ItemStack stack : stacks) {
