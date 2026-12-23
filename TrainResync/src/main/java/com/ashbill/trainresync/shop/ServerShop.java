@@ -37,6 +37,7 @@ public final class ServerShop {
             BOXES.put(kind, ITEMS.register("gift_box_" + kind.key, () -> new GiftBox(kind)));
         ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.addListener(ServerShop::commands);
+        GiftBurst.init();
     }
 
     static ItemStack envelope(int tier) {

@@ -1,0 +1,32 @@
+{
+  "gift.open": {
+    "sounds": [
+      "trainresync:gift/open"
+    ]
+  },
+  "gift.finish": {
+    "sounds": [
+      "trainresync:gift/finish"
+    ]
+  },
+  "gift.flick1": {
+    "sounds": [
+      "trainresync:gift/flick1"
+    ]
+  },
+  "gift.flick2": {
+    "sounds": [
+      "trainresync:gift/flick2"
+    ]
+  },
+  "gift.flick3": {
+    "sounds": [
+      "trainresync:gift/flick3"
+    ]
+  },
+  "gift.flick4": {
+    "sounds": [
+      "trainresync:gift/flick4"
+    ]
+  }
+}

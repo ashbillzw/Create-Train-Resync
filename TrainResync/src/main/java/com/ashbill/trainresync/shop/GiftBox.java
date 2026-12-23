@@ -60,16 +60,20 @@ final class GiftBox extends Item {
         if (player instanceof ServerPlayer server) {
             if (player.isSpectator() || PlayerSponsorship.waiting(server)) return InteractionResultHolder.fail(boxes);
             int count = boxes.getCount();
+            byte[] tiers = new byte[count];
+            int delivered = 0;
             var guarantee = new TenDrawGuarantee();
             for (int i = 0; i < count; i++) {
-                int tier = kind.tier(level.random.nextInt(100));
-                var envelope = ServerShop.envelope(guarantee.apply(tier));
+                int tier = guarantee.apply(kind.tier(level.random.nextInt(100)));
+                var envelope = ServerShop.envelope(tier);
                 if (!ItemPayout.drop(server, envelope)) {
                     if (i == 0) return InteractionResultHolder.fail(boxes);
                     break;
                 }
                 boxes.shrink(1);
+                tiers[delivered++] = (byte) tier;
             }
+            GiftBurst.send(server, this, tiers, delivered);
         }
         return InteractionResultHolder.sidedSuccess(boxes, level.isClientSide);
     }
