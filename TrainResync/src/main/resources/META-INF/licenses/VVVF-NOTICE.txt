@@ -17,7 +17,7 @@ The integration now uses its FSmoother, TrainData, TrainStatus, event and
 mixing implementations at runtime.
 
 TrainResync source and build scripts are in META-INF/sources/trainresync.zip.
-Extract to an empty directory. Use JDK 17 and Gradle 8.1.1. Supply the local
-Forge dependency JARs listed in build.gradle and gradle.properties through
-libs/ or NIIJIMA_MODS_DIR, including create_vvvf_simulator-forge-1.2.1.jar
-and vvvf_simulator_lib-forge-1.0.6.jar, then run gradle build.
+Extract to an empty directory. Use JDK 17 and Gradle 8.1.1.
+Run gradle build. The build resolves the dependencies in gradle/mods.lock,
+including create_vvvf_simulator-forge-1.2.1.jar and vvvf_simulator_lib-forge-1.0.6.jar.
+For offline builds, supply matching JARs in libs/ or NIIJIMA_MODS_DIR.

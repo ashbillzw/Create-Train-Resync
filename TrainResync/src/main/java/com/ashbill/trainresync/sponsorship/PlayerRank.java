@@ -22,9 +22,12 @@ enum PlayerRank {
         if (ticks > HOUR && record.contains("firstSeen") &&
                 Instant.ofEpochMilli(record.getLong("firstSeen")).atZone(ZoneId.systemDefault())
                         .plusMonths(1).toInstant().isBefore(now)) return VETERAN;
-        if (record.getBoolean("adminReleased") || record.getBoolean("pre16Released") || (secondary
-                ? record.getBoolean("sponsoredOnce") : ticks >= INDEPENDENT)) return MEMBER;
-        return NEWCOMER;
+        return independent(record, secondary) ? MEMBER : NEWCOMER;
+    }
+
+    static boolean independent(CompoundTag record, boolean secondary) {
+        return record.getBoolean("adminReleased") || record.getBoolean("pre16Released") || (secondary
+                ? record.getBoolean("sponsoredOnce") : record.getLong("playedTicks") >= INDEPENDENT);
     }
 
     PlayerRank higher(PlayerRank other) {

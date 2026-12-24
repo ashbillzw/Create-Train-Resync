@@ -1,4 +1,4 @@
-package com.ashbill.trainresync;
+package com.ashbill.trainresync.server;
 
 import com.ashbill.trainresync.config.TrainResyncConfig;
 import com.mojang.logging.LogUtils;

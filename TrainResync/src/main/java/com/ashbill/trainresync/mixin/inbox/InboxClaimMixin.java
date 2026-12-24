@@ -40,11 +40,11 @@ abstract class InboxClaimMixin {
     }
 
     @Unique
-    private boolean trainresync$blocked(Email mail) {
+    private boolean trainresync$blocked(Email mail, boolean notify) {
         var player = Minecraft.getInstance().player;
         if (player == null) return true;
         if (!mail.hasItems() || ItemPayout.canDrop(player)) return false;
-        setTip(Component.translatable("trainresync.payout.spectator"));
+        if (notify) setTip(Component.translatable("trainresync.payout.spectator"));
         return true;
     }
 
@@ -55,7 +55,7 @@ abstract class InboxClaimMixin {
         ci.cancel();
         var mail = getCurrentEmail();
         if (!button.visible || !button.active || !trainresync$pending.isEmpty()
-                || !trainresync$unclaimed(mail) || trainresync$blocked(mail)) return;
+                || !trainresync$unclaimed(mail) || trainresync$blocked(mail, true)) return;
         long id = getCurrentEmailID();
         trainresync$pending.add(id);
         trainresync$deadline = Util.getMillis() + 5000;
@@ -70,7 +70,7 @@ abstract class InboxClaimMixin {
         for (long id : GuiInbox.INBOX.getEmailIDs()) {
             var mail = GuiInbox.INBOX.getEmail(id);
             if (!trainresync$unclaimed(mail)) continue;
-            if (trainresync$blocked(mail)) return;
+            if (trainresync$blocked(mail, true)) return;
             ids.add(id);
         }
         if (ids.isEmpty()) return;
@@ -86,7 +86,7 @@ abstract class InboxClaimMixin {
         if (!button.visible || !button.active || !GuiInbox.INBOX.hasEmail(getCurrentEmailID())
                 || mail == null || !mail.isDeletable()
                 || trainresync$pending.contains(getCurrentEmailID())
-                || (trainresync$unclaimed(mail) && trainresync$blocked(mail))) {
+                || (trainresync$unclaimed(mail) && trainresync$blocked(mail, true))) {
             deleteEmailOverlay = false;
             ci.cancel();
         }
@@ -101,8 +101,8 @@ abstract class InboxClaimMixin {
     private void trainresync$confirmed(long id, Email mail, CallbackInfo ci) {
         trainresync$pending.remove(id);
         if (getCurrentEmailID() == id) acceptEmailBtn.visible = trainresync$unclaimed(mail);
-        // Replacements, including rejected claims, must not count as new mail.
-        trainresync$recount();
+        // A batch echoes one replacement per ID. Count once on the last reply.
+        if (trainresync$pending.isEmpty()) trainresync$recount();
     }
 
     @Unique
@@ -131,7 +131,7 @@ abstract class InboxClaimMixin {
         }
         var mail = getCurrentEmail();
         boolean disable = acceptEmailBtn.visible && trainresync$unclaimed(mail)
-                && (!trainresync$pending.isEmpty() || trainresync$blocked(mail));
+                && (!trainresync$pending.isEmpty() || trainresync$blocked(mail, !trainresync$disabled));
         if (disable && acceptEmailBtn.active) {
             acceptEmailBtn.active = false;
             trainresync$disabled = true;
@@ -143,6 +143,7 @@ abstract class InboxClaimMixin {
 
     @Inject(method = {"m_7379_", "onClose"}, at = @At("HEAD"))
     private void trainresync$closing(CallbackInfo ci) {
+        if (!trainresync$pending.isEmpty()) trainresync$recount();
         trainresync$invalidate();
     }
 

@@ -1,4 +1,4 @@
-package com.ashbill.trainresync;
+package com.ashbill.trainresync.server;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;

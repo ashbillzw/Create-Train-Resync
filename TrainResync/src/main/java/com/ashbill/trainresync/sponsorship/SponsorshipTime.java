@@ -92,7 +92,7 @@ final class SponsorshipTime extends SavedData {
         byte state = record.getByte(WELCOME);
         if (state != NEW && state != RETURNING) return;
         if (state == NEW && !record.getBoolean("sponsoredOnce")
-                && PlayerRank.local(record, false, Instant.now()) == PlayerRank.NEWCOMER) return;
+                && !PlayerRank.independent(record, false)) return;
         if (deliver.test(state == RETURNING)) {
             record.putByte(WELCOME, state == RETURNING ? RETURNING_SENT : NEW_SENT);
             setDirty();

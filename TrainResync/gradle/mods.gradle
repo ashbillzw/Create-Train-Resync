@@ -1,0 +1,59 @@
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+// ForgeGradle resolves these artifacts during configuration, before task execution.
+def cache = file('.gradle/locked-mods')
+def localDirs = [file('libs')]
+if (System.getenv('NIIJIMA_MODS_DIR')) localDirs.add(file(System.getenv('NIIJIMA_MODS_DIR')))
+def jars = [:]
+def verify = { File jar, String hash ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    jar.withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        for (int n; (n = stream.read(buffer)) > 0;) digest.update(buffer, 0, n)
+    }
+    if (digest.digest().encodeHex().toString() != hash)
+        throw new GradleException("SHA-256 mismatch: $jar. Check gradle/mods.lock before replacing it.")
+}
+
+file('gradle/mods.lock').eachLine('UTF-8') { line ->
+    if (!line || line.startsWith('#')) return
+    def (hash, name, source) = line.tokenize()
+    File jar = localDirs.collect { new File(it, name) }.find { it.isFile() } ?: new File(cache, name)
+    if (jar.isFile()) {
+        verify(jar, hash)
+    } else {
+        boolean nested = source.startsWith('jar:')
+        if (!nested && gradle.startParameter.offline)
+            throw new GradleException("Missing $name. Run prepareMods online or supply it in libs/ or NIIJIMA_MODS_DIR.")
+        cache.mkdirs()
+        File temp = File.createTempFile('mod-', '.part', cache)
+        try {
+            if (nested) {
+                new ZipFile(jars[source.substring(4)]).withCloseable { zip ->
+                    zip.getInputStream(zip.getEntry("META-INF/jarjar/$name")).withCloseable { temp.bytes = it.bytes }
+                }
+            } else {
+                logger.lifecycle("Fetching $name")
+                def connection = new URL(source).openConnection()
+                connection.connectTimeout = 15000
+                connection.readTimeout = 45000
+                connection.inputStream.withCloseable { input ->
+                    temp.withOutputStream { it << input }
+                }
+            }
+            verify(temp, hash)
+            Files.move(temp.toPath(), jar.toPath())
+        } finally {
+            Files.deleteIfExists(temp.toPath())
+        }
+    }
+    jars[name] = jar
+}
+ext.localJar = { String name ->
+    if (!jars[name]) throw new GradleException("Not in gradle/mods.lock: $name")
+    jars[name]
+}
+repositories.flatDir { dirs jars.values()*.parentFile.unique() }
+tasks.register('prepareMods') { description = 'Resolve and verify locked mod dependencies.' }

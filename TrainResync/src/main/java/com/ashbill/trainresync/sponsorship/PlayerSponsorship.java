@@ -205,13 +205,12 @@ public final class PlayerSponsorship {
         long ticks = record.getLong("playedTicks") + 1;
         record.putLong("playedTicks", ticks);
         clock.setDirty();
-        if (state != null && !state.secondary) {
-            if (ticks == PlayerRank.INDEPENDENT) {
-                state.newcomers.remove(id);
-                state.tryDeliverWelcomeMail(player, clock, record);
-            }
-            if (ticks == PlayerRank.INDEPENDENT || ticks == PlayerRank.HOUR + 1) state.sync(player.server);
-        }
+        if (state == null || state.secondary) return;
+        if (ticks == PlayerRank.INDEPENDENT) {
+            state.newcomers.remove(id);
+            state.tryDeliverWelcomeMail(player, clock, record);
+        } else if (ticks != PlayerRank.HOUR + 1) return;
+        state.sync(player.server);
     }
 
     /** Vanilla's permission-checked /gamemode command, including the server console. */

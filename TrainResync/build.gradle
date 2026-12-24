@@ -27,11 +27,6 @@ repositories {
         forRepository { maven { url = "https://libraries.minecraft.net" } }
         filter { includeModule("net.minecraft", "launchwrapper") }
     }
-    flatDir {
-        dir 'libs'
-        if (System.getenv('NIIJIMA_MODS_DIR')) dir System.getenv('NIIJIMA_MODS_DIR')
-    }
-
     maven { url = "https://maven.tterrag.com/" }               // Create deps (ok if unused)
     maven { url = "https://maven.ladysnake.org/releases" }     // MixinExtras
     maven { url = "https://repo.spongepowered.org/maven" }     // Sponge Mixin + plugin processor
@@ -46,11 +41,7 @@ sourceSets {
     }
 }
 
-def localJar = { name ->
-    def local = file("libs/$name")
-    def mods = System.getenv('NIIJIMA_MODS_DIR')
-    local.exists() || !mods ? local : new File(mods, name)
-}
+apply from: 'gradle/mods.gradle'
 def createJar = localJar("create-${create_version}.jar")
 
 dependencies {
@@ -221,7 +212,7 @@ def distributionSource = tasks.register('distributionSource', Zip) {
     archiveFileName = 'trainresync.zip'
     destinationDirectory = layout.buildDirectory.dir('distribution-source')
     from(projectDir) {
-        include 'src/**', 'build.gradle', 'settings.gradle', 'gradle.properties'
+        include 'src/**', 'build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/mods.*'
     }
 }
 tasks.named('processResources') {

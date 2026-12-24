@@ -75,6 +75,8 @@ public final class SponsorshipTest {
                 throw new AssertionError("Unexpected delivery");
             };
             clock.tryWelcome(player, noMail);
+            player.putLong("playedTicks", INDEPENDENT - 1);
+            clock.tryWelcome(player, noMail);
             player.putBoolean("adminReleased", true);
             clock.tryWelcome(player, returning -> !returning);
             check(player.getByte("welcomeMail") == 2, "Admin release sends starter");

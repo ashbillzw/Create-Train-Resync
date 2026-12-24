@@ -39,7 +39,7 @@ public final class GiftHud {
     }
 
     static void play(ItemStack box, List<ItemStack> items) {
-        flight = new GiftFlight(box, List.copyOf(items));
+        flight = new GiftFlight(box, items);
         nextSound = 0;
         bell = false;
         start = Util.getMillis();
