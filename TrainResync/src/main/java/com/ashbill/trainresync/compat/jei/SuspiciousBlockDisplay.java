@@ -57,10 +57,8 @@ public final class SuspiciousBlockDisplay extends ShapelessRecipe implements ICr
     }
 
     @Override public void setRecipe(IRecipeLayoutBuilder builder, ICraftingGridHelper grid, IFocusGroup focuses) {
-        grid.createAndSetOutputs(builder, List.of(example)).addRichTooltipCallback((slot, tooltip) -> {
-            tooltip.add(Component.translatable("trainresync.jei.suspicious.hide"));
-            tooltip.add(Component.translatable("trainresync.jei.suspicious.brush"));
-        });
+        grid.createAndSetOutputs(builder, List.of(example)).addRichTooltipCallback((slot, tooltip) ->
+                tooltip.add(Component.translatable("trainresync.jei.suspicious.hide")));
         grid.createAndSetIngredients(builder, getIngredients(), 0, 0);
     }
 }

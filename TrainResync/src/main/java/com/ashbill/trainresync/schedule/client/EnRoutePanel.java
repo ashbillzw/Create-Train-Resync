@@ -142,7 +142,7 @@ public final class EnRoutePanel {
             Component add = Component.literal("+ ").append(text("add_condition"));
             int ax = left + 238 - font.width(add);
             g.drawString(font, add, ax, top + 20, 0x505050, false);
-            hits.add(new Hit(ax - 4, top + 15, font.width(add) + 8, add, () -> dropdown(null, ax), null));
+            hits.add(new Hit(ax - 4, top + 15, font.width(add) + 8, null, () -> dropdown(null, ax), null));
         }
         button(g, left + 225, y, addingCondition || addingTo != null ? AllIcons.I_CONFIG_BACK : AllIcons.I_CONFIRM,
                 null, this::back);
@@ -153,9 +153,11 @@ public final class EnRoutePanel {
                 int ox = x + i / ROWS * width, oy = y + i % ROWS * ROW_HEIGHT;
                 Component label = name(step);
                 g.fill(ox, oy, ox + width - 1, oy + 18, 0xff424548);
-                g.drawString(font, font.substrByWidth(label, width - 22).getString(), ox + 5, oy + 5, TEXT);
+                String shown = font.substrByWidth(label, width - 22).getString();
+                g.drawString(font, shown, ox + 5, oy + 5, TEXT);
                 AllIcons.I_CONFIG_NEXT.render(g, ox + width - 18, oy + 1);
-                hits.add(new Hit(ox, oy, width, label, () -> add(addingTo, step), null));
+                hits.add(new Hit(ox, oy, width, shown.equals(label.getString()) ? null : label,
+                        () -> add(addingTo, step), null));
             }
         } else {
             rows.clear();
@@ -309,8 +311,13 @@ public final class EnRoutePanel {
         int start = x + (disc ? 13 : 32);
         int maxLabel = Math.min(84, font.width(label));
         g.drawString(font, font.substrByWidth(label, maxLabel).getString(), start, y + 5, TEXT);
-        if (summary.getSecond() != null && (!disc || !stack.isEmpty())) {
-            String value = font.substrByWidth(summary.getSecond(), end - start - maxLabel - 4).getString();
+        Component slotHint = null;
+        if (disc && stack.isEmpty()) {
+            slotHint = Component.translatable("trainresync.schedule.play_disc.slot");
+        } else if (summary.getSecond() != null) {
+            Component full = summary.getSecond();
+            String value = font.substrByWidth(full, end - start - maxLabel - 4).getString();
+            if (disc && !value.equals(full.getString())) slotHint = full;
             g.drawString(font, value, end - font.width(value), y + 5, CYAN);
         }
         Runnable remove = () -> group.actions.remove(step);
@@ -324,8 +331,7 @@ public final class EnRoutePanel {
             g.fill(slotX, y, slotX + 17, y + 17, 0xff191919);
             g.fill(slotX + 1, y + 1, slotX + 17, y + 17, 0xff6e6d6b);
             g.renderItem(stack, x + WIDTH - 17, y + 1);
-            hits.add(new Hit(x + WIDTH - 18, y, 18, Component.translatable("trainresync.schedule.play_disc.slot"),
-                    null, null, step));
+            hits.add(new Hit(slotX, y, 18, slotHint, null, null, step));
         } else {
             if (!step.renderSpecialIcon(g, x + 11, y + 1)) g.renderItem(stack, x + 11, y + 1);
         }

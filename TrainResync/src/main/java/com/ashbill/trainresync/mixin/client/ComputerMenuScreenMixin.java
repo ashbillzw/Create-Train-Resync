@@ -297,8 +297,8 @@ public abstract class ComputerMenuScreenMixin extends AbstractContainerScreen<Co
             DiscSourceRow.buttons(g, hover, enabled, selected);
             if (selected && !trainresync$speech()) {
                 String name = trainresync$file == null ? nameTextField.getValue() : trainresync$file.getFileName().toString();
-                DiscSourceRow.source(g, font, trainresync$source, name, false, false);
-                if (hover >= 0 && hover < 124) tooltip = Component.literal(name);
+                boolean clipped = DiscSourceRow.source(g, font, trainresync$source, name, false, false);
+                if (clipped && hover >= 0 && hover < 124) tooltip = Component.literal(name);
             }
             if (hover >= 124) tooltip = Component.translatable(selected ? "gui.cancel" : "trainresync.disc.pick");
             else if (!selected && hover >= 106) tooltip = Component.translatable("trainresync.disc.tts");

@@ -101,7 +101,8 @@ public final class DiscSourceRow {
         }
     }
 
-    public static void source(GuiGraphics g, Font font, ItemStack disc, String name, boolean target, boolean hover) {
+    /** Returns true when the displayed name is truncated. */
+    public static boolean source(GuiGraphics g, Font font, ItemStack disc, String name, boolean target, boolean hover) {
         g.fill(8, 14, target ? 141 : 124, 30, 0xff373737);
         int x = 10;
         if (!disc.isEmpty()) {
@@ -116,9 +117,11 @@ public final class DiscSourceRow {
             x = 40 + font.width(copy);
         }
         int space = (target ? 139 : 121) - x;
-        if (space <= 0) return;
-        String shortName = font.width(name) <= space ? name
+        if (space <= 0) return !name.isEmpty();
+        boolean clipped = font.width(name) > space;
+        String shortName = !clipped ? name
                 : font.plainSubstrByWidth(name, space - font.width("\u2026")) + "\u2026";
         g.drawString(font, shortName, x, 18, 0xfff3efe0);
+        return clipped;
     }
 }

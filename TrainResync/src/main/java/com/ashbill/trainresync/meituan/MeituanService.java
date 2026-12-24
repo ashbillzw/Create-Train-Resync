@@ -479,7 +479,7 @@ public final class MeituanService {
         String name = player.getGameProfile().getName();
         if (owner != null) {
             deliverFood(point, foods);
-            new PlayerNotice("美团", "外卖已送达", "您的外卖已由" + name + "送达！（外卖员：" + name + "，位置：" + xyz(point) + "）")
+            new PlayerNotice("美团", "外卖已送达", "您的外卖已由" + name + "送达！（位置：" + xyz(point) + "）")
                     .send(server, owner, true);
         } else level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true,
                 point.x() + 0.5, point.y() + 1, point.z() + 0.5, 25, 0.5, 0.5, 0.5, 0.05);

@@ -82,8 +82,6 @@ public abstract class ScheduleScreenMixin extends AbstractSimiContainerScreen<Sc
         if (click == 0) {
             trainresync$panel = new EnRoutePanel(entry, this::trainresync$edit, this::trainresync$close);
             trainresync$enterPanel();
-        } else if (g != null) {
-            g.renderTooltip(font, Component.translatable("trainresync.route.section"), (int) mx, (int) my);
         }
         cir.setReturnValue(true);
     }
