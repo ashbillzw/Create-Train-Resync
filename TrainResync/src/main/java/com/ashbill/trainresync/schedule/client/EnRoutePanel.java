@@ -51,6 +51,8 @@ public final class EnRoutePanel {
     private Group changing;
     private int dropX;
     private int first;
+    private Group pendingRemoval;
+    private int previewOffset;
 
     public EnRoutePanel(ScheduleEntry entry, BiConsumer<ScheduleInstruction, Consumer<Boolean>> edit, Runnable close) {
         this.groups = EnRoute.groups(entry);
@@ -79,7 +81,9 @@ public final class EnRoutePanel {
     }
 
     public void back() {
-        if (!addingCondition && addingTo == null) close.run();
+        if (!addingCondition && addingTo == null && pendingRemoval == null) close.run();
+        pendingRemoval = null;
+        previewOffset = 0;
         addingCondition = false;
         changing = null;
         addingTo = null;
@@ -112,7 +116,7 @@ public final class EnRoutePanel {
     }
 
     public boolean showsInventory() {
-        if (addingCondition || addingTo != null) return false;
+        if (addingCondition || addingTo != null || pendingRemoval != null) return false;
         for (Group group : groups)
             for (ScheduleInstruction step : group.actions)
                 if (step instanceof PlayDiscInstruction) return true;
@@ -134,7 +138,7 @@ public final class EnRoutePanel {
         int x = left + 22, y = top + 34;
         Component heading = text(addingTo != null ? "add_action" : "section");
         g.drawString(font, heading, left + 126 - font.width(heading) / 2, top + 20, 0x505050, false);
-        if (!addingCondition && addingTo == null && groups.size() < EnRoute.MAX_GROUPS) {
+        if (!addingCondition && addingTo == null && pendingRemoval == null && groups.size() < EnRoute.MAX_GROUPS) {
             Component add = Component.literal("+ ").append(text("add_condition"));
             int ax = left + 238 - font.width(add);
             g.drawString(font, add, ax, top + 20, 0x505050, false);
@@ -162,22 +166,72 @@ public final class EnRoutePanel {
                 for (ScheduleInstruction step : group.actions) rows.add(new Row(group, step));
             }
             first = Math.min(first, Math.max(0, rows.size() - ROWS));
-            for (int i = 0; i < ROWS && first + i < rows.size(); i++) {
-                Row row = rows.get(first + i);
+            // Keep the original scroll position intact while previewing a whole group.
+            int target = pendingRemoval == null ? -1 : rows.indexOf(new Row(pendingRemoval, null));
+            int count = pendingRemoval == null ? 0 : pendingRemoval.actions.size();
+            int start = Math.max(first, target + Math.min(count, ROWS - 1) - (ROWS - 1));
+            for (int i = 0; i < ROWS && start + i < rows.size(); i++) {
+                Row row = rows.get(start + i + (i == 0 ? 0 : previewOffset));
                 int ry = y + i * ROW_HEIGHT;
                 if (row.action == null) condition(g, font, x, ry, row.group);
                 else actionRow(g, font, x, ry, row.group, row.action);
+                removalIcon(g, x - 19, ry, row, mx, my);
             }
-            if (rows.size() > ROWS) {
-                int bar = ROWS * ROW_HEIGHT - 2;
-                int thumb = Math.max(6, bar * ROWS / rows.size());
-                int offset = (bar - thumb) * first / (rows.size() - ROWS);
-                g.fill(x + WIDTH + 22, y + offset, x + WIDTH + 25, y + offset + thumb, CYAN);
+            if (count >= ROWS)
+                scrollbar(g, x + WIDTH + 22, y + ROW_HEIGHT, ROWS - 1, count, previewOffset, 0xffff958c);
+            else if (rows.size() > ROWS)
+                scrollbar(g, x + WIDTH + 22, y, ROWS, rows.size(), start, CYAN);
+            if (pendingRemoval != null) {
+                hits.clear();
+                int ry = y + (target - start) * ROW_HEIGHT;
+                g.fill(left + 225, y, left + 243, y + 18, 0x91000000);
+                g.fill(x + 149, ry, x + WIDTH, ry + 18, 0xff583a3a);
+                AllGuiTextures.BUTTON.render(g, x + 164, ry);
+                g.setColor(1, .68f, .62f, 1);
+                AllIcons.I_CONFIRM.render(g, x + 165, ry + 1);
+                g.setColor(1, 1, 1, 1);
+                hits.add(new Hit(x + 164, ry, 18, null, () -> {
+                    groups.remove(pendingRemoval);
+                    back();
+                }, null));
+                button(g, x + 184, ry, AllIcons.I_DISABLE, null, this::back);
             }
         }
         if (addingCondition) renderDropdown(g, font, x, top + 18);
         for (Hit hit : hits)
-            if (hit.contains(mx, my)) g.fill(hit.x, hit.y, hit.x + hit.width, hit.y + 18, 0x36ffffff);
+            if (hit.x != x - 19 && hit.contains(mx, my)) g.fill(hit.x, hit.y, hit.x + hit.width, hit.y + 18, 0x36ffffff);
+    }
+
+    private static void scrollbar(GuiGraphics g, int x, int y, int visible, int total, int pos, int color) {
+        int bar = visible * ROW_HEIGHT - 2;
+        int thumb = Math.max(6, bar * visible / total);
+        int top = y + (bar - thumb) * pos / (total - visible);
+        g.fill(x, top, x + 3, top + thumb, color);
+    }
+
+    private void removeGroup(Group group) {
+        if (group.actions.isEmpty()) groups.remove(group);
+        else pendingRemoval = group;
+    }
+
+    private void removalIcon(GuiGraphics g, int x, int y, Row row, int mx, int my) {
+        boolean group = row.action == null;
+        Hit trash = new Hit(x, y, 18, null, group ? () -> removeGroup(row.group)
+                : () -> row.group.actions.remove(row.action), null);
+        boolean hot = pendingRemoval == null && !addingCondition && trash.contains(mx, my);
+        if (hot) {
+            g.fill(x, y, x + 18, y + 18, 0xffc5685f);
+            g.fill(x + 1, y + 1, x + 17, y + 17, 0xff793e3e);
+        } else if (group) g.setColor(.96f, .70f, .66f, 1);
+        else g.setColor(.79f, .76f, .75f, 1);
+        AllIcons.I_TRASH.render(g, x + 1, y + 1);
+        g.setColor(1, 1, 1, 1);
+        hits.add(trash);
+        if (hot || pendingRemoval == row.group) {
+            int left = x + 19;
+            if (group) g.fill(left, y, left + 3, y + 18, 0xffff958c);
+            g.fill(left + (group ? 0 : 8), y, left + WIDTH, y + 18, 0x37ef5d51);
+        } else if (pendingRemoval != null) g.fill(x, y, x + 19 + WIDTH, y + 18, 0x70000000);
     }
 
     private void button(GuiGraphics g, int x, int y, AllIcons icon, Component hint, Runnable click) {
@@ -226,7 +280,7 @@ public final class EnRoutePanel {
         for (int i = 0; i < 3; i++) g.fill(x + 57 + i, y + 8 + i, x + 62 - i, y + 9 + i, GOLD);
         g.drawCenteredString(font, Component.literal(group.value + " ").append(text(group.trigger.unit)),
                 x + 118, y + 5, CYAN);
-        hits.add(new Hit(x, y, 68, REMOVE, () -> dropdown(group, x), () -> groups.remove(group)));
+        hits.add(new Hit(x, y, 68, REMOVE, () -> dropdown(group, x), () -> removeGroup(group)));
         for (int sign : new int[]{-1, 1}) {
             int sx = x + (sign == 1 ? 150 : 68);
             AllGuiTextures.BUTTON.render(g, sx, y);
@@ -297,13 +351,18 @@ public final class EnRoutePanel {
             }
             return;
         }
-        if (addingCondition && click >= 0) back();
+        if ((addingCondition || pendingRemoval != null) && click >= 0) back();
     }
 
     public void scroll(int x, int y, double delta) {
-        if (addingTo != null || addingCondition || delta == 0) return;
-        int row = first + Math.floorDiv(y - firstY, ROW_HEIGHT);
+        if (hits.isEmpty() || addingTo != null || addingCondition || delta == 0) return;
         int direction = delta < 0 ? -1 : 1;
+        if (pendingRemoval != null) {
+            int max = pendingRemoval.actions.size() - (ROWS - 1);
+            if (max > 0) previewOffset = Mth.clamp(previewOffset - direction, 0, max);
+            return;
+        }
+        int row = first + Math.floorDiv(y - firstY, ROW_HEIGHT);
         if (x >= numberX && x < numberX + 100 && row >= first && row < Math.min(rows.size(), first + ROWS)
                 && rows.get(row).action == null) {
             change(rows.get(row).group, direction);

@@ -9,7 +9,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 public record TrainResyncConfig(boolean railwayDataProtection, String railwayTempArchive, Sponsorship sponsorship,
-                               boolean meituan, boolean tabPerformance, GameMenu gameMenu) {
+                               boolean meituan, boolean tabPerformance, GameMenu gameMenu, String maintenanceReason) {
     public record GameMenu(int probeIntervalMs, int probeTimeoutMs, int inactiveTimeoutMs) {
         public static final GameMenu DEFAULT = new GameMenu(1000, 5000, 2500);
     }
@@ -35,7 +35,7 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
         }
     }
 
-    public static final TrainResyncConfig DEFAULT = new TrainResyncConfig(false, null, Sponsorship.OFF, false, false, GameMenu.DEFAULT);
+    public static final TrainResyncConfig DEFAULT = new TrainResyncConfig(false, null, Sponsorship.OFF, false, false, GameMenu.DEFAULT, "");
 
     private static int milliseconds(com.google.gson.JsonObject object, String key, int fallback) {
         JsonElement value = object.get(key);
@@ -83,11 +83,14 @@ public record TrainResyncConfig(boolean railwayDataProtection, String railwayTem
                 option = null;
             }
             JsonElement archive = settings.get("railwayTempArchive");
+            JsonElement reason = settings.get("maintenanceReason");
             return new TrainResyncConfig(option != null && option.getAsBoolean(),
                     archive != null && archive.isJsonPrimitive() && archive.getAsJsonPrimitive().isString()
                             ? archive.getAsString() : null,
                     Sponsorship.parse(settings.get("playerSponsorship")), enabled(settings.get("meituan")),
-                    enabled(settings.get("tabPerformance")), gameMenu(settings.get("gameMenu")));
+                    enabled(settings.get("tabPerformance")), gameMenu(settings.get("gameMenu")),
+                    reason != null && reason.isJsonPrimitive() && reason.getAsJsonPrimitive().isString()
+                            ? reason.getAsString().strip() : "");
         } catch (NoSuchFileException missing) {
             return DEFAULT;
         } catch (com.google.gson.JsonParseException invalid) {

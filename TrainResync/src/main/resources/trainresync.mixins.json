@@ -101,6 +101,7 @@
     "vvvf.ConfigsMixin"
   ],
   "server": [
+    "vanilla.PlayerListMixin",
     "vanilla.DedicatedServerRconMixin"
   ],
   "client": [
@@ -116,6 +117,7 @@
     "client.BackgroundLaunchMixin",
     "client.MaidStorageScrollMixin",
     "client.BinocularVoiceKeyMixin",
+    "client.VoiceChatSetupHintMixin",
     "railways.BogeyMenuMixin",
     "ria.SeatKeyMixin",
     "ria.JadeSeatKeyMixin",

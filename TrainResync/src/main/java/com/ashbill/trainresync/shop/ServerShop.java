@@ -4,6 +4,7 @@ import com.ashbill.trainresync.ItemPayout;
 import com.ashbill.trainresync.currency.Payment;
 import com.ashbill.trainresync.shop.GiftBox.Kind;
 import com.ashbill.trainresync.sponsorship.PlayerSponsorship;
+import com.ashbill.trainresync.sponsorship.ServerGuide;
 import java.util.EnumMap;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -40,6 +42,10 @@ public final class ServerShop {
         GiftBurst.init();
     }
 
+    static ItemStack box(Kind kind) {
+        return new ItemStack(BOXES.get(kind).get());
+    }
+
     static ItemStack envelope(int tier) {
         return new ItemStack(ENVELOPES.get(tier).get());
     }
@@ -47,6 +53,7 @@ public final class ServerShop {
     private static void commands(RegisterCommandsEvent event) {
         var shop = Commands.literal("商店").executes(ctx -> {
             var player = ctx.getSource().getPlayerOrException();
+            if (ModList.get().isLoaded("patchouli") && ServerGuide.openShop(player)) return 1;
             BOXES.forEach((kind, box) -> player.sendSystemMessage(box.get().getDescription().copy()
                     .append(Component.literal("   " + kind.price).withStyle(ChatFormatting.GOLD))
                     .withStyle(style -> style.withUnderlined(true)
@@ -63,7 +70,7 @@ public final class ServerShop {
     private static int buy(ServerPlayer player, Kind kind) {
         if (player.isSpectator() || PlayerSponsorship.waiting(player)) return 0;
         var payment = new Payment(player, kind.price);
-        var box = new ItemStack(BOXES.get(kind).get());
+        var box = box(kind);
         int delivered = payment.transact(List.of(box), stack -> ItemPayout.drop(player, stack));
         if (delivered < 0) {
             player.displayClientMessage(Component.translatable("trainresync.payment.insufficient"), true);

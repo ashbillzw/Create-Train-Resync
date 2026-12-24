@@ -33,6 +33,10 @@ final class GiftBox extends Item {
             if (roll < sr) return 1;
             return roll < ssr ? 2 : 3;
         }
+
+        int[] percentages() {
+            return new int[]{r, sr - r, ssr - sr, 100 - ssr};
+        }
     }
 
     static final class TenDrawGuarantee {

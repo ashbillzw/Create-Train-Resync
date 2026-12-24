@@ -4,6 +4,12 @@ import com.ashbill.trainresync.shop.GiftBox.Kind;
 
 public final class GiftBoxTest {
     public static void main(String[] args) {
+        for (Kind kind : Kind.values()) {
+            int[] counts = new int[4];
+            for (int roll = 0; roll < 100; roll++) counts[kind.tier(roll)]++;
+            if (!java.util.Arrays.equals(counts, kind.percentages()))
+                throw new AssertionError("JEI chances differ from rolls for " + kind);
+        }
         for (int size = 1; size <= 64; size++) {
             var stack = new GiftBox.TenDrawGuarantee();
             for (int i = 1; i <= size; i++) {

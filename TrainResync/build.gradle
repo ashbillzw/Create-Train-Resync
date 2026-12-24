@@ -168,6 +168,7 @@ def ruleTests = [
     giftBoxTest: 'shop.GiftBoxTest',
     cauldronPotionMixingTest: 'compat.cauldron.PotionMixingTest',
     gameMenuConfigTest: 'config.GameMenuConfigTest',
+    whitelistMessageTest: 'mixin.vanilla.WhitelistMessageTest',
     sponsorshipTest: 'sponsorship.SponsorshipTest',
     discIndexTest: 'disc.DiscIndexTest',
     worldTimeCommandsTest: 'time.WorldTimeCommandsTest',
